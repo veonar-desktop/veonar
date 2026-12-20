@@ -1,0 +1,64 @@
+# Roadmap
+
+What's done, what's next and what was decided against. Small steps: each one leaves a working desktop behind.
+
+## Done
+
+- The desktop: Hyprland, Veonar's own shell (bar, launcher, notifications, lock screen, logout menu, shortcut cheatsheet) and login screen
+- One Gruvbox look for GTK, Qt, KDE apps, terminal and shell, with Veonar's own wallpaper and logo
+- `install.sh`: from a plain Arch to the finished desktop, safe to run again
+- Bootable snapshots and `veonar-rollback`
+- Own settings in `~/.config/veonar/`, on top of defaults that updates can change
+- Firefox with profiles and a profile manager
+- A live ISO you can build yourself, with `veonar-install`
+- The first package, `veonar-artwork`, builds
+
+## Next: packages
+
+Installing and updating Veonar with `pacman`, from its own signed repository.
+
+- [ ] Repository online, with the first package signed and published automatically
+- [ ] Decide how to handle files in `/etc` that belong to other packages: two packages can't own the same file
+- [ ] The other packages: `veonar`, `veonar-core`, `veonar-dotfiles`, `veonar-theme`, `veonar-conf`, `veonar-nvidia`
+- [ ] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
+- [ ] Hyprland with its libraries, and Quickshell, only in versions tested with Veonar. The rest always follows Arch
+- [ ] `veonar-upgrade` shows known problems before upgrading
+
+## Then: installer and ISO
+
+- [ ] One-step installer in the terminal, built on `archinstall`: no second step after the first start
+- [ ] You choose the default apps and optional groups
+- [ ] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
+- [ ] ISO built automatically every month, with checksum and signature
+- [ ] A smaller ISO
+
+## The desktop
+
+- [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
+- [ ] Wallpaper picker in the launcher
+- [ ] Snapshot manager: a window for `veonar-rollback`
+- [ ] Show the cheatsheet at the first login
+- [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
+- [ ] Website with documentation on veonar.io
+
+## Known issues
+
+- Setups with several monitors have rough edges
+- Closing the lid turns the built-in screen off, also when it's the only one; untested with an external monitor
+
+## Decided
+
+| | Why |
+|---|---|
+| No AUR | Official packages first, then Flathub, then Veonar's own repository |
+| No graphical installer | One good one in the terminal is enough |
+| No automatic lock or suspend | You decide when |
+| No night light, no firewall panel, no upgrade window | Not needed, or done well by existing tools |
+| `polkit-gnome`, `hyprshot`, `pavucontrol` stay | They work; Veonar only builds what is missing |
+| Two ways to run it | Packages for users; links into this folder for developing, so a saved change is live at once |
+
+## Later
+
+- An open-source replacement for Obsidian, the one exception in the default apps
+- The terminal setup (zsh, tmux, Neovim) as a package for any Arch system
+- More wallpapers, if their license is clear

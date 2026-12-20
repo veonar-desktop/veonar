@@ -1,0 +1,8 @@
+# Optional: creative apps
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- apps ---
+gimp
+kdenlive
+freecad
+godot

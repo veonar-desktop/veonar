@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# veonar-rollback — make a snapper snapshot the new root subvolume.
+#
+#   sudo veonar-rollback        interactive: list snapshots; if booted into one, offer it
+#   sudo veonar-rollback N      roll back to snapshot N
+#   sudo veonar-rollback --cleanup   delete old roots (@broken-*) left by earlier rollbacks
+#
+# Layout it expects (Veonar / archinstall): root mounted with subvol=@, snapshots in
+# the top-level subvolume @snapshots mounted at /.snapshots.
+#
+# Recommended flow: boot snapshot N from the GRUB "snapshots" menu, check that it
+# works, then run this from there and reboot. The current @ is kept as
+# @broken-<date> until you delete it yourself.
+set -euo pipefail
+
+ROOT_SUBVOL=${ROOT_SUBVOL:-@}
+
+die()  { printf '  xx %s\n' "$*" >&2; exit 1; }
+info() { printf '  -> %s\n' "$*"; }
+
+(( EUID == 0 )) || die "run with sudo"
+findmnt -n /.snapshots >/dev/null || die "/.snapshots is not a separate mount — see docs/snapshots.md"
+
+# Mount the top level of the btrfs filesystem (where @, @snapshots, @broken-* live).
+mount_top() {
+    dev=$(findmnt -no SOURCE /.snapshots); dev=${dev%%\[*}
+    top=$(mktemp -d)
+    trap 'umount "$top" 2>/dev/null; rmdir "$top"' EXIT
+    mount -o subvolid=5 "$dev" "$top"
+}
+
+if [[ ${1:-} == --cleanup ]]; then
+    mount_top
+    shopt -s nullglob
+    old=("$top"/@broken-*)
+    if (( ${#old[@]} == 0 )); then
+        echo "no old roots to delete"
+        exit 0
+    fi
+    printf 'Old roots from earlier rollbacks:\n'
+    printf '  %s\n' "${old[@]##*/}"
+    read -rp "Delete all of them? This cannot be undone. [y/N] " ans
+    [[ $ans == [yY]* ]] || { echo "aborted"; exit 1; }
+    for o in "${old[@]}"; do
+        # Nested subvolumes first (systemd makes var/lib/machines etc.), deepest first.
+        name=${o##*/}
+        btrfs subvolume list "$top" | awk '{print $NF}' | grep "^$name/" | sort -r \
+            | while read -r sub; do btrfs subvolume delete "$top/$sub" >/dev/null; done
+        btrfs subvolume delete "$o" >/dev/null && info "deleted $name"
+    done
+    exit 0
+fi
+
+# Read snapper's info.xml directly: snapper itself refuses to run when booted into
+# a snapshot (root is then an overlay, not btrfs).
+describe() {
+    local xml=/.snapshots/$1/info.xml
+    [[ -f $xml ]] || return 0
+    printf '%s | %s | %s' \
+        "$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$xml")" \
+        "$(sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "$xml")" \
+        "$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$xml")"
+}
+
+# Booted from the GRUB snapshots menu? The kernel command line then names it:
+#   rootflags=...,subvol="@snapshots/N/snapshot"
+current=$(grep -o 'subvol="\?@snapshots/[0-9]*/snapshot' /proc/cmdline | grep -o '[0-9]\+' || true)
+
+list_snapshots() {
+    local d mark
+    for d in $(ls /.snapshots | sort -n); do
+        [[ $d =~ ^[0-9]+$ && -d /.snapshots/$d/snapshot ]] || continue
+        mark='  '; [[ $d == "$current" ]] && mark='=>'
+        printf '%s %4s  %s\n' "$mark" "$d" "$(describe "$d")"
+    done
+}
+
+if [[ $# -eq 0 ]]; then
+    printf 'Root snapshots:\n'
+    list_snapshots
+    echo
+    if [[ -n $current ]]; then
+        printf 'You are running snapshot %s (=>).\n' "$current"
+        read -rp "Roll back to snapshot $current? [Y/n, or another number] " ans
+        case $ans in
+            ''|[yY]*) n=$current ;;
+            [0-9]*)   n=$ans ;;
+            *)        echo "aborted"; exit 1 ;;
+        esac
+    else
+        printf 'You are running the normal system (not a snapshot).\n'
+        printf 'Tip: boot the snapshot from the GRUB menu first and check that it works.\n'
+        read -rp "Snapshot number to roll back to (empty to cancel): " n
+        [[ -n $n ]] || { echo "aborted"; exit 1; }
+    fi
+else
+    n=$1
+fi
+
+[[ $n =~ ^[0-9]+$ ]] || die "snapshot number expected, got: $n"
+snap=/.snapshots/$n/snapshot
+[[ -d $snap ]] || die "snapshot $n not found ($snap)"
+
+# The kernel lives in /boot (the ESP), outside the snapshots: the snapshot must
+# still have modules for the installed kernel, or the system boots without them.
+kver=$(file -bL /boot/vmlinuz-linux 2>/dev/null | grep -o 'version [^ ]*' | cut -d' ' -f2 || true)
+if [[ -n $kver && ! -d $snap/usr/lib/modules/$kver ]]; then
+    printf '\n  !! snapshot %s has no modules for the installed kernel %s.\n' "$n" "$kver"
+    printf '     After the reboot, reinstall the kernel: sudo pacman -S linux\n'
+fi
+
+printf '\nSnapshot %s: %s\n' "$n" "$(describe "$n")"
+printf 'This replaces the root subvolume %s with it. The current %s is kept as @broken-<date>.\n' "$ROOT_SUBVOL" "$ROOT_SUBVOL"
+read -rp "Continue? [y/N] " ans
+[[ $ans == [yY]* ]] || { echo "aborted"; exit 1; }
+
+mount_top
+
+[[ -d $top/$ROOT_SUBVOL ]] || die "no subvolume $ROOT_SUBVOL at the top level of $dev"
+broken=@broken-$(date +%Y%m%d-%H%M%S)
+mv "$top/$ROOT_SUBVOL" "$top/$broken"
+if ! btrfs subvolume snapshot "$snap" "$top/$ROOT_SUBVOL" >/dev/null; then
+    mv "$top/$broken" "$top/$ROOT_SUBVOL"
+    die "could not create the new $ROOT_SUBVOL — nothing changed"
+fi
+
+info "new $ROOT_SUBVOL = snapshot $n; old root kept as $broken"
+info "reboot now. When all is well, delete the old root with:"
+info "  sudo veonar-rollback --cleanup"

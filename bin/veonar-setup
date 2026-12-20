@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# veonar-setup — give an existing user Veonar's files in their home folder.
+# New accounts get them by themselves (/etc/skel).
+#
+#   veonar-setup                   show what would change, ask, then do it
+#   veonar-setup --yes             don't ask
+#   veonar-setup --replace-links   leave the developer setup: move links into a Veonar repo aside
+#
+# Safe to run again. Files that already load Veonar's defaults are left alone, with anything
+# added to them. Others are kept as NAME.veonar-bak. Your settings in ~/.config/veonar are
+# never touched.
+set -euo pipefail
+
+skel=${VEONAR_SKEL:-/usr/share/veonar/skel}
+yes=0 replace_links=0
+for arg in "$@"; do
+    case $arg in
+        --yes) yes=1 ;;
+        --replace-links) replace_links=1 ;;
+        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "unknown option: $arg" >&2; exit 1 ;;
+    esac
+done
+[[ $EUID -ne 0 ]] || { echo "error: run this as your normal user" >&2; exit 1; }
+[[ -d $skel ]] || { echo "error: $skel is missing, Veonar's packages are not installed" >&2; exit 1; }
+
+# Is this inside a Veonar repo, once links are followed?
+in_repo() {
+    local dir
+    dir=$(realpath -m "$1")
+    while [[ $dir != / ]]; do
+        dir=$(dirname "$dir")
+        [[ -f $dir/install/links.txt && -f $dir/install.sh ]] && return 0
+    done
+    return 1
+}
+
+# The link in the way: PATH itself or the folder above it that is the link.
+link_of() {
+    local path=$1
+    while [[ $path != "$HOME" && $path != / ]]; do
+        [[ -L $path ]] && { printf '%s\n' "$path"; return; }
+        path=$(dirname "$path")
+    done
+}
+
+set_aside() {
+    local backup=$1.veonar-bak
+    [[ -e $backup || -L $backup ]] && backup+=.$(date +%Y%m%d-%H%M%S)
+    mv "$1" "$backup"
+    echo "  kept ${1/#$HOME/\~} as ${backup##*/}"
+}
+
+mapfile -d '' -t files < <(cd "$skel" && find . -type f -printf '%P\0' | sort -z)
+
+# ---- links into a repo: the developer setup ----
+# Also the ones without a starter: they would win over the installed defaults.
+links=()
+for rel in "${files[@]}" .config/quickshell .config/uwsm .config/qt5ct/colors/veonar.conf \
+           .config/qt6ct/colors/veonar.conf .local/share/color-schemes/VeonarGruvbox.colors; do
+    link=$(link_of "$HOME/$rel")
+    if [[ -n $link ]] && in_repo "$link" && [[ " ${links[*]} " != *" $link "* ]]; then links+=("$link"); fi
+done
+if (( ${#links[@]} && ! replace_links )); then
+    echo "This is Veonar's developer setup: ${#links[@]} links lead into a repo, for example"
+    echo "  ${links[0]/#$HOME/\~} -> $(readlink "${links[0]}")"
+    echo "Nothing changed. To use the installed defaults instead: veonar-setup --replace-links"
+    exit 1
+fi
+
+# ---- what to do ----
+add=() replace=()
+for rel in "${files[@]}"; do
+    target=$HOME/$rel
+    link=$(link_of "$target")
+    if [[ -n $link && " ${links[*]} " == *" $link "* ]]; then
+        add+=("$rel")
+    elif [[ ! -e $target && ! -L $target ]]; then
+        add+=("$rel")
+    elif grep -q /usr/share/veonar "$skel/$rel" && ! grep -qs /usr/share/veonar "$target"; then
+        replace+=("$rel")    # exists, but doesn't load Veonar's defaults
+    fi
+done
+if (( ${#add[@]} + ${#replace[@]} + ${#links[@]} == 0 )); then
+    echo "Everything is set up already."
+    exit 0
+fi
+for link in "${links[@]}"; do echo "  move aside  ${link/#$HOME/\~} (link into the repo)"; done
+for rel in "${replace[@]}"; do echo "  replace     ~/$rel (the old one is kept)"; done
+for rel in "${add[@]}"; do echo "  add         ~/$rel"; done
+if (( ! yes )); then
+    read -r -p "Go ahead? [Y/n] " answer
+    [[ ${answer:-y} =~ ^[Yy] ]] || { echo "Nothing changed."; exit 0; }
+fi
+
+# ---- do it ----
+for link in "${links[@]}"; do set_aside "$link"; done
+for rel in "${replace[@]}"; do set_aside "$HOME/$rel"; done
+for rel in "${add[@]}" "${replace[@]}"; do install -D -m 644 "$skel/$rel" "$HOME/$rel"; done
+echo "Done. Log out and in again to use it."

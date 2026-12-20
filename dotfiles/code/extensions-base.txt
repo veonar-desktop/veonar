@@ -1,0 +1,23 @@
+# VS Code extensions for everyone (installed when `code` is installed).
+# Open VSX IDs, one per line, no versions. '#' starts a comment.
+
+# --- look ---
+jdinhlife.gruvbox
+pkief.material-icon-theme
+pkief.material-product-icons
+
+# --- editing ---
+vscodevim.vim
+aaron-bond.better-comments
+
+# --- file types ---
+tamasfe.even-better-toml
+redhat.vscode-yaml
+sumneko.lua
+mechatroner.rainbow-csv
+qwtel.sqlite-viewer
+pomdtr.excalidraw-editor
+
+# --- Qt / QML (Veonar's shell is QML) ---
+theqtcompany.qt-core
+theqtcompany.qt-qml

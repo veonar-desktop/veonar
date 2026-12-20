@@ -1,0 +1,11 @@
+# Optional: Nvidia GPUs
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- driver ---
+nvidia-open
+nvidia-utils
+lib32-nvidia-utils
+nvidia-prime
+egl-wayland
+libva-nvidia-driver
+nvidia-container-toolkit

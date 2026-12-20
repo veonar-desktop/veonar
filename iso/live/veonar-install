@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# veonar-install — install Veonar from the live system. Exists only on the ISO.
+#
+# 1. archinstall with Veonar's choices filled in (archinstall.json); you pick the disk,
+#    the user and the passwords.
+# 2. Right before archinstall offers to reboot, plugin.py copies Veonar to the new system.
+# 3. After the reboot: first-login.sh starts ~/veonar/install.sh when the user logs in.
+set -euo pipefail
+share=/usr/share/veonar/install
+result=/run/veonar-install/result
+
+finish() { echo; read -rp "Press Enter to close. " _ || true; exit "$1"; }
+die() { printf '\nerror: %s\n' "$*" >&2; finish 1; }
+
+[[ -e /etc/veonar/live ]] || die "this only runs on the Veonar live system"
+if (( EUID != 0 )); then exec sudo "$0" "$@"; fi
+
+if ! ping -c1 -W5 archlinux.org >/dev/null 2>&1; then
+    die "no internet connection. Connect first (network icon in the bar, or: nmtui), then try again."
+fi
+
+cat <<'EOF'
+
+  Install Veonar
+  ==============
+
+  archinstall opens next. Veonar's choices are already filled in.
+  These are left for you:
+
+    Disk configuration   Partitioning > best-effort > your disk > btrfs
+                         subvolumes: yes, compression: yes
+    Authentication       a user with sudo rights
+    Timezone             yours
+
+  Optional: hostname, keyboard layout, disk encryption.
+  Leave "Btrfs snapshots" empty: Veonar sets those up itself.
+
+  The disk you pick will be ERASED, but only after archinstall
+  has shown you a summary and you have confirmed it.
+
+EOF
+read -rp "  Press Enter to start, Ctrl+C to cancel. " _
+[[ -d /sys/firmware/efi ]] || echo "  Note: booted in legacy BIOS mode. Veonar is only tested with UEFI."
+
+rm -rf "${result%/*}"
+archinstall --config "$share/archinstall.json" --plugin "$share/plugin.py" \
+    --skip-version-check --skip-wifi-check || die "archinstall failed. Log: /var/log/archinstall/install.log"
+
+[[ -s $result ]] || die "nothing was installed, or Veonar was not copied to the new system."
+echo
+cat "$result"
+finish 0

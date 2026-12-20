@@ -1,0 +1,1263 @@
+#!/usr/bin/env python3
+"""veonar-firefox — Firefox profiles, each described by one file.
+
+  veonar-firefox list                     your profiles
+  veonar-firefox create ID [--name NAME] [--from FILE]
+                                          make a profile and its launcher entry; FILE can
+                                          also be the name of one of Veonar's examples
+  veonar-firefox open [ID] [URL]          start it (--new-window, --private-window);
+                                          without an ID the default profile
+  veonar-firefox default [ID] [--yes] [--file]
+                                          make "Firefox" in the launcher open this profile;
+                                          deletes the old default with its logins and history,
+                                          asks first. Without an ID: show the default
+                                          (--file: delete the old default's description too)
+  veonar-firefox apply ID                 bring an edited file into the profile
+  veonar-firefox changes ID [--all]       what you changed inside Firefox
+  veonar-firefox save ID [NAME...]        put changes into the file; asks without a NAME
+                                          (--enforced: set them at every start)
+  veonar-firefox remove ID [--yes] [--file]
+                                          delete the profile with its logins and history;
+                                          asks first and keeps the description
+                                          (--file: delete that too, also of an old profile)
+
+  veonar-firefox export ID [FILE]         write the description to a file to share or back up,
+                                          without logins, history or other private data
+  veonar-firefox clone ID NEW_ID [--name NAME]
+                                          make a new profile like this one is now, also with
+                                          changes you didn't save and its pinned tabs; without
+                                          logins and history
+  veonar-firefox import FILE [--as ID] [--yes]
+                                          make a new profile from such a file; shows what is
+                                          in it and asks first
+  veonar-firefox manage                   open the profile manager
+
+ID is a short name such as "work". The files:
+  ~/.config/veonar/firefox/ID.json        the description (format: docs/firefox.md)
+  ~/.config/veonar/firefox/default        the ID of the default profile, if you chose one
+  ~/.local/share/veonar/firefox/ID/       Firefox's own data: logins, history, cookies, …
+"""
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+FIREFOX = "/usr/lib/firefox/firefox"
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "veonar/firefox"
+SHARE = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+DATA = SHARE / "veonar/firefox"
+APPS = SHARE / "applications"
+EXAMPLES = Path("/usr/share/veonar/firefox")
+POLICY = Path("/etc/firefox/policies/policies.json")
+DEFAULT_FILE = CONFIG / "default"
+ID = r"[a-z0-9][a-z0-9-]{0,30}"
+
+USER_JS_MARK = "// Written by veonar-firefox"
+AMO = "https://addons.mozilla.org"
+MAX_XPI = 200 * 1024 * 1024
+NEW_FILE = {"version": 1, "name": "", "icon": "firefox",
+            "settings": {}, "enforced": {}, "addons": ["uBlock0@raymondhill.net"]}
+ENTRIES = NEW_FILE.keys() | {"look", "toolbar", "containers"}
+
+# "look": "veonar" puts Veonar's colors on Firefox. The profile only gets two small files that
+# import the stylesheets in EXAMPLES, so an update of Veonar reaches every profile.
+LOOKS = ("firefox", "veonar")
+LOOK_MARK = "/* Written by veonar-firefox"
+LOOK_PREF = "toolkit.legacyUserProfileCustomizations.stylesheets"
+LOOK_FILES = {"userChrome.css": "veonar-chrome.css", "userContent.css": "veonar-content.css"}
+
+# The toolbar layout is one setting with JSON inside; the file has it as a readable object.
+TOOLBAR = "browser.uiCustomization.state"
+FRESH_TOOLBAR = {
+    "nav-bar": ["sidebar-button", "back-button", "forward-button", "stop-reload-button",
+                "customizableui-special-spring", "vertical-spacer", "urlbar-container",
+                "customizableui-special-spring", "downloads-button", "fxa-toolbar-menu-button",
+                "reset-pbm-toolbar-button", "unified-extensions-button"],
+    "TabsToolbar": ["tabbrowser-tabs", "new-tab-button", "customizableui-special-spring", "alltabs-button",
+                    "smartwindow-group-tabs-button", "ai-window-toggle"],
+    "toolbar-menubar": ["menubar-items"],
+    "PersonalToolbar": ["personal-bookmarks"],
+}
+FRESH_CONTAINERS = [("Personal", "fingerprint", "blue"), ("Work", "briefcase", "orange"),
+                    ("Banking", "dollar", "green"), ("Shopping", "cart", "pink")]
+
+# In every profile, at every start.
+BASE_PREFS = {
+    # Use add-on files that `apply` puts into this profile. Other places stay off.
+    "extensions.autoDisableScopes": 14,
+    "extensions.startupScanScopes": 1,
+    # Firefox's data notice as a bar, not as an extra tab at the first start.
+    "datareporting.policy.firstRunURL": "",
+    # No "Welcome to Firefox" setup.
+    "browser.aboutwelcome.enabled": False,
+}
+
+# Accounts, identities and places on this computer: never shown as a change, never saved.
+PRIVATE = re.compile(r"""
+    ^services\.sync\. | ^identity\. | ^toolkit\.telemetry\. | ^datareporting\.dau\. | ^nimbus\.
+  | ^app\.normandy\. | ^toolkit\.profiles\. | ^browser\.contextual-services\. | impressionId$
+  | ^extensions\.webextensions\.uuids$ | lastDir | ^print\. | ^dom\.push\.
+  | ^browser\.(region\.|search\.region$)
+  | (client|profile|user|device|machine|profilegroup)_?id$
+""", re.X | re.I)
+
+# Firefox's own bookkeeping, which is no setting. `changes --all` shows it.
+NOISE = re.compile(r"""
+    ^app\.update\.(last|background\.(last|previous)) | migrat | (last|next)_?update | storage_?version$
+  | databaseSchema$ | buildID$ | ^browser\.(laterrun|preonboarding|termsofuse|pageActions|rights|slowStartup)\.
+  | ^browser\.bookmarks\.(addedImportButton|restore_default_bookmarks|editDialog)
+  | ^browser\.startup\.(couldRestore|homepage_override|last)
+  | ^browser\.download\.(viewableInternally|panel\.shown) | ^browser\.(proton|toolbarbuttons|uiCustomization|uitour)\.
+  | ^browser\.newtabpage\.activity-stream\.(newtabWallpapers\.user|discoverystream\.)
+  | ^browser\.(sessionstore\.upgradeBackup|safebrowsing\.provider)
+  | ^browser\.urlbar\.(placeholderName|tipShownCount|quicksuggest\.(migration|scenario)|recentsearches)
+  | ^browser\.shell\.(didSkip|mostRecent) | ^captchadetection\. | ^distribution\. | ^doh-rollout\.
+  | ^gecko\.handlerService\. | ^messaging-system\. | ^media\.gmp | ^trailhead\.
+  | ^extensions\.(blocklist\.pingCount|last|pendingOperations|signatureCheckpoint|getAddons\.cache|ui\.|systemAddonSet)
+  | ^extensions\.(quarantine|webcompat|pictureinpicture\.enable_picture)
+  | ^network\.cookie\.(CHIPS|validation) | ^pdfjs\.enabledCache
+  | ^privacy\.(sanitize\.pending|bounceTrackingProtection\.has|purge_trackers\.(last|date))
+  | ^sidebar\.(backupState|newTool|old-sidebar) | ^signon\.storage\. | ^telemetry\. | ^toolkit\.startup\.
+  | ^devtools\..*(selfxss|toolsidebar|everOpened|height|width) | ^services\.settings\. | ^storage\.vacuum\.
+  | ^security\.(sandbox\.content\.tempDir|remote_settings) | lastSubmission$ | shownCount$
+  | ^datareporting\.policy\.dataSubmissionPolicy(Accepted|Notified) | hasUserInteractedWith | ^browser\.topsites\.contile\.
+  | ^browser\.newtabpage\.trainhop | widgets\..*celebrationState$ | ^browser\.theme\.(toolbar|content)-theme$
+  | ^browser\.crashReports\.cleanupCheck | ^browser\.engagement\. | ^browser\.search\.totalSearches$
+  | widgets\..*messageState$ | ^browser\.urlbar\.lastUrlbarSearch | \.dismissed$ | \.has-used$
+  | ^browser\.policies\. | ^idle\.lastDaily | ^places\.database\.last | \.timesShown | (\.was|_mode)_ever_enabled$
+  | ^browser\.search\.serpEventTelemetry | ^extensions\.formautofill\..*\.storage\.rust\.
+""", re.X | re.I)
+
+# Written by every new profile; only a different value is a change.
+FRESH = {
+    "browser.contentblocking.category": "standard",
+    "dom.forms.autocomplete.formautofill": True,
+    "browser.newtabpage.activity-stream.widgets.sportsWidget.enabled": False,
+    "browser.newtabpage.activity-stream.widgets.system.sportsWidget.enabled": False,
+    "extensions.activeThemeID": "default-theme@mozilla.org",
+    "privacy.clearOnShutdown_v2.formdata": True,
+    "sidebar.main.tools": "opentabs,bookmarks,aichat,history,syncedtabs,passwords",
+    "sidebar.visibility": "hide-on-close",
+    **BASE_PREFS,
+}
+
+# Add-ons can control settings too. Firefox records that under names of its own (ext-privacy.js,
+# ext-proxy.js and ext-browserSettings.js in its source); these are the matching settings.
+ADDON_CONTROLLED = {
+    "network.networkPredictionEnabled": ["network.prefetch-next", "network.dns.disablePrefetch",
+                                         "network.http.speculative-parallel-limit"],
+    "network.globalPrivacyControl": ["privacy.globalprivacycontrol.enabled"],
+    "network.httpsOnlyMode": ["dom.security.https_only_mode", "dom.security.https_only_mode_pbm"],
+    "network.peerConnectionEnabled": ["media.peerconnection.enabled"],
+    "network.webRTCIPHandlingPolicy": ["media.peerconnection.ice.default_address_only",
+                                       "media.peerconnection.ice.no_host", "media.peerconnection.ice.proxy_only",
+                                       "media.peerconnection.ice.proxy_only_if_behind_proxy"],
+    "services.passwordSavingEnabled": ["signon.rememberSignons"],
+    "websites.cookieConfig": ["network.cookie.cookieBehavior"],
+    "websites.firstPartyIsolate": ["privacy.firstparty.isolate"],
+    "websites.hyperlinkAuditingEnabled": ["browser.send_pings"],
+    "websites.referrersEnabled": ["network.http.sendRefererHeader"],
+    "websites.resistFingerprinting": ["privacy.resistFingerprinting"],
+    "websites.trackingProtectionMode": ["privacy.trackingprotection.enabled",
+                                        "privacy.trackingprotection.pbmode.enabled"],
+    "proxy.settings": ["network.proxy.type", "network.proxy.http", "network.proxy.http_port",
+                       "network.proxy.share_proxy_settings", "network.proxy.ssl", "network.proxy.ssl_port",
+                       "network.proxy.socks", "network.proxy.socks_port", "network.proxy.socks_version",
+                       "network.proxy.socks_remote_dns", "network.proxy.socks5_remote_dns",
+                       "network.proxy.no_proxies_on", "network.proxy.autoconfig_url", "signon.autologin.proxy",
+                       "network.http.proxy.respect-be-conservative"],
+    "newTabPosition": ["browser.tabs.insertRelatedAfterCurrent", "browser.tabs.insertAfterCurrent"],
+    "overrideContentColorScheme": ["layout.css.prefers-color-scheme.content-override"],
+    "verticalTabs": ["sidebar.verticalTabs"],
+    "webNotificationsDisabled": ["permissions.default.desktop-notification"],
+}
+
+
+class Problem(Exception):
+    """Something to tell the user, without a traceback."""
+
+
+def same(a, b):
+    return type(a) is type(b) and a == b    # True is not 1
+
+
+def show(value):
+    text = json.dumps(value, ensure_ascii=False)
+    return text if len(text) <= 70 else text[:69] + "…"
+
+
+EXTENSION = "-browser-action"    # how the names of add-on buttons end
+UBLOCK_BUTTON = "ublock0_raymondhill_net" + EXTENSION
+
+
+def layout(toolbar):
+    """Where the buttons are, without what Firefox numbers or adds by itself."""
+    areas = {}
+    for area, buttons in toolbar.get("placements", {}).items():
+        buttons = [re.sub(r"^(customizableui-special-[a-z]+)\d+$", r"\1", b) for b in buttons if b != "import-button"]
+        if buttons:
+            areas[area] = buttons
+    return areas
+
+
+def same_toolbar(now, wanted):
+    """Compares Firefox's toolbar with a saved one, or with a new profile's (None)."""
+    now, wanted = layout(now), layout(wanted) if wanted else {k: list(v) for k, v in FRESH_TOOLBAR.items()}
+    here = {b for buttons in now.values() for b in buttons}
+    known = {b for buttons in wanted.values() for b in buttons}
+    nav = now.get("nav-bar", [])
+    if UBLOCK_BUTTON not in known and UBLOCK_BUTTON in nav and "unified-extensions-button" in nav \
+            and abs(nav.index(UBLOCK_BUTTON) - nav.index("unified-extensions-button")) == 1:
+        nav.remove(UBLOCK_BUTTON)    # puts itself there
+    # Buttons of add-ons that aren't installed, and new ones that only are in the extensions menu.
+    wanted = {area: [b for b in buttons if b in here or not b.endswith(EXTENSION)] for area, buttons in wanted.items()}
+    menu = "unified-extensions-area"
+    now[menu] = [b for b in now.get(menu, []) if b in known]
+    return {k: v for k, v in now.items() if v} == {k: v for k, v in wanted.items() if v}
+
+
+def write(path, text, mode=0o644):
+    """Replace a file in one step. Follows a link, so a linked file stays linked."""
+    path = Path(os.path.realpath(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(text if isinstance(text, bytes) else text.encode())
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+# ---- the description ----
+
+def check_addon_id(addon):
+    if not isinstance(addon, str) or not re.fullmatch(r"[A-Za-z0-9_@{][A-Za-z0-9._@{}+-]{0,127}", addon):
+        raise Problem(f"not an add-on ID: {addon!r} (about:support lists the IDs)")
+
+
+def check_description(d, where):
+    def need(ok, message):
+        if not ok:
+            raise Problem(f"{where}: {message}")
+
+    need(isinstance(d, dict), "must be a JSON object")
+    need(same(d.get("version"), 1), '"version" must be 1')
+    for key in ("name", "icon"):
+        value = d.setdefault(key, NEW_FILE[key])
+        need(isinstance(value, str) and value.isprintable(), f'"{key}" must be a text on one line')
+    need(d["name"], '"name" is missing')
+    for key in ("settings", "enforced"):
+        values = d.setdefault(key, {})
+        need(isinstance(values, dict), f'"{key}" must be an object')
+        for pref, value in values.items():
+            need(re.fullmatch(r"[^\s\"\\\x00-\x1f\x7f-\x9f]+", pref), f"not a setting name: {pref!r}")
+            need(not PRIVATE.search(pref), f"{pref} is private data or belongs to one installation")
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, int):
+                need(-2**31 <= value < 2**31, f"{pref}: the number is too large")
+            else:
+                need(isinstance(value, str) and "\0" not in value,
+                     f"{pref}: must be true, false, a whole number or a text")
+    need(d.get("look", "firefox") in LOOKS, f'"look" must be one of: {", ".join(LOOKS)}')
+    both = d["settings"].keys() & d["enforced"].keys()
+    need(not both, f"both in settings and enforced: {', '.join(sorted(both))}")
+    addons = d.setdefault("addons", [])
+    need(isinstance(addons, list), '"addons" must be a list')
+    for addon in addons:
+        check_addon_id(addon)
+    if "toolbar" in d:
+        bar = d["toolbar"]
+        need(isinstance(bar, dict) and type(bar.get("currentVersion")) is int
+             and isinstance(bar.get("placements"), dict)
+             and all(isinstance(buttons, list) and all(isinstance(b, str) and b.isprintable() for b in buttons)
+                     for buttons in bar["placements"].values()),
+             '"toolbar" is not a toolbar layout (make one with: veonar-firefox save ID toolbar)')
+    if "containers" in d:
+        need(isinstance(d["containers"], list), '"containers" must be a list')
+        for c in d["containers"]:
+            need(isinstance(c, dict) and c.keys() == {"name", "icon", "color"}
+                 and all(isinstance(v, str) and v and v.isprintable() for v in c.values()),
+                 'each container needs "name", "icon" and "color"')
+    for key in sorted(d.keys() - ENTRIES):
+        print(f"note: {where}: unknown entry \"{key}\" is ignored", file=sys.stderr)
+    return d
+
+
+def read_description(path):
+    def unique(pairs):
+        names = [k for k, _ in pairs]
+        if twice := sorted({n for n in names if names.count(n) > 1}):
+            raise Problem(f"{path}: written twice: {', '.join(twice)}")
+        return dict(pairs)
+    try:
+        return check_description(json.loads(Path(path).read_text(), object_pairs_hook=unique), path)
+    except FileNotFoundError:
+        raise Problem(f"{path} doesn't exist") from None
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise Problem(f"{path}: {e}") from None
+
+
+# ---- Firefox's files ----
+
+PREF_LINE = re.compile(r'^\s*user_pref\("((?:[^"\\]|\\.)*)",\s*(.*)\);\s*$')
+
+
+def quote(text):
+    for a, b in (("\\", "\\\\"), ('"', '\\"'), ("\n", "\\n"), ("\r", "\\r")):
+        text = text.replace(a, b)
+    return f'"{text}"'
+
+
+def pref_line(pref, value):
+    return f"user_pref({quote(pref)}, {quote(value) if isinstance(value, str) else json.dumps(value)});"
+
+
+def default_id():
+    """The profile behind "Firefox" in the launcher: the chosen one, else "default"."""
+    with contextlib.suppress(FileNotFoundError, UnicodeDecodeError):
+        ident = DEFAULT_FILE.read_text().strip()
+        if re.fullmatch(ID, ident) and (DATA / ident).is_dir():
+            return ident
+    return "default"
+
+
+def set_by_policy():
+    """Settings and add-ons that Veonar's system policy brings into every profile."""
+    prefs, addons = {}, set()
+    with contextlib.suppress(OSError, ValueError, AttributeError, TypeError):
+        policies = json.loads(POLICY.read_text())["policies"] if POLICY.exists() else {}
+        if policies.get("AIControls", {}).get("Default", {}).get("Value") == "blocked":
+            prefs = dict.fromkeys(("browser.smartwindow.memories.generateFromConversation",
+                                   "browser.smartwindow.memories.generateFromHistory",
+                                   "browser.tabs.groups.smart.enabled", "extensions.ml.enabled"), False)
+        if any("ublock-origin" in url for url in policies.get("Extensions", {}).get("Install", [])):
+            addons = {"uBlock0@raymondhill.net"}
+    return prefs, addons
+
+
+class Profile:
+    def __init__(self, ident):
+        if not re.fullmatch(ID, ident):
+            raise Problem(f"not a usable ID: {ident!r} (small letters, digits and -)")
+        self.id = ident
+        self.file = CONFIG / f"{ident}.json"
+        self.dir = DATA / ident
+        self.prefs_js = self.dir / "prefs.js"
+        self.user_js = self.dir / "user.js"
+        self.state_file = self.dir / "veonar-state.json"
+        self.entry = APPS / f"veonar-firefox-{ident}.desktop"
+
+    @property
+    def is_default(self):
+        return self.id == default_id()
+
+    @property
+    def wm_class(self):
+        return "firefox" if self.is_default else f"veonar-firefox-{self.id}"
+
+    def need_data(self):
+        if not self.dir.is_dir():
+            raise Problem(f"there is no profile \"{self.id}\" yet: veonar-firefox create {self.id}")
+
+    def state(self):
+        """What `apply` set last, to tell the file's changes from those made in Firefox."""
+        state = {"settings": {}, "enforced": {}, "addons": []}
+        with contextlib.suppress(FileNotFoundError):
+            state |= json.loads(self.state_file.read_text())
+        return state
+
+    def write_state(self, state):
+        write(self.state_file, json.dumps(state, indent=2, ensure_ascii=False) + "\n", 0o600)
+
+    def prefs(self):
+        values = {}
+        with contextlib.suppress(FileNotFoundError):
+            for line in self.prefs_js.read_text().split("\n"):
+                if m := PREF_LINE.match(line):
+                    with contextlib.suppress(json.JSONDecodeError):
+                        values[m[1]] = json.loads(m[2], strict=False)
+        return values
+
+    def edit_prefs(self, changes):
+        """Set values, or remove them with None. All other lines stay as they are."""
+        if not changes:
+            return
+        lines = []
+        with contextlib.suppress(FileNotFoundError):
+            lines = self.prefs_js.read_text().rstrip("\n").split("\n")
+        lines = [l for l in lines if not ((m := PREF_LINE.match(l)) and m[1] in changes)]
+        lines += [pref_line(p, v) for p, v in changes.items() if v is not None]
+        write(self.prefs_js, "\n".join(lines) + "\n", 0o600)
+
+    def addons(self):
+        """Add-ons in the profile itself: {id: name}."""
+        try:
+            listed = json.loads((self.dir / "extensions.json").read_text())["addons"]
+        except (FileNotFoundError, json.JSONDecodeError, KeyError):
+            return None
+        return {a["id"]: (a.get("defaultLocale") or {}).get("name") or a["id"]
+                for a in listed if a.get("location") == "app-profile"}
+
+    def toolbar(self, prefs):
+        with contextlib.suppress(KeyError, TypeError, json.JSONDecodeError):
+            return json.loads(prefs[TOOLBAR])
+        return None
+
+    def containers(self):
+        try:
+            listed = json.loads((self.dir / "containers.json").read_text())["identities"]
+        except (FileNotFoundError, json.JSONDecodeError, KeyError):
+            return None
+        # Firefox stores its own four without a name, as long as nobody renames them.
+        own = {n: name for n, (name, _, _) in enumerate(FRESH_CONTAINERS, 1)}
+        return [{"name": c.get("name") or own.get(c.get("userContextId"), "?"),
+                 "icon": c["icon"], "color": c["color"]} for c in listed if c.get("public")]
+
+    def write_containers(self, containers):
+        identities = [{"userContextId": n, "public": True} | c for n, c in enumerate(containers, 1)]
+        # Two that Firefox needs for itself.
+        last = max(len(containers), 4) + 1
+        identities += [{"userContextId": n, "public": False, "icon": "", "color": "",
+                        "name": f"userContextIdInternal.{name}"}
+                       for n, name in ((last, "thumbnail"), (2**32 - 1, "webextStorageLocal"))]
+        write(self.dir / "containers.json", json.dumps(
+            {"version": 9, "lastUserContextId": last, "identities": identities, "siteAssociations": {}}), 0o600)
+
+    def set_by_addons(self):
+        """Settings that an add-on controls at the moment: not the user's changes."""
+        names = set()
+        with contextlib.suppress(FileNotFoundError, json.JSONDecodeError, AttributeError, TypeError):
+            controlled = json.loads((self.dir / "extension-settings.json").read_text()).get("prefs", {})
+            for setting, entry in controlled.items():
+                if any(addon.get("enabled") for addon in entry.get("precedenceList", [])):
+                    names.update(ADDON_CONTROLLED.get(setting, []))
+        return names
+
+    @contextlib.contextmanager
+    def closed(self):
+        """Holds Firefox's own lock: it would overwrite our changes, and can't start meanwhile."""
+        self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(self.dir / ".parentlock", "a+") as lock:
+            try:
+                fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                raise Problem(f"\"{self.id}\" is open in Firefox: close it first") from None
+            yield
+
+    def running(self):
+        try:
+            with open(self.dir / ".parentlock", "r+") as lock:
+                fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return True
+        return False
+
+
+# ---- pinned tabs ----
+
+# Firefox keeps them in its session file, next to cookies, form data and every other tab.
+# A clone gets a session with nothing but the pinned ones. They are never in a description.
+
+SESSION_MAGIC = b"mozLz40\0"    # then the size (4 bytes) and one LZ4 block
+
+
+def unpack_session(data):
+    if not data.startswith(SESSION_MAGIC):
+        raise ValueError("not a format this command knows")
+    size, data, out, i = int.from_bytes(data[8:12], "little"), data[12:], bytearray(), 0
+
+    def length(n):
+        nonlocal i
+        if n == 15:
+            while True:
+                i += 1
+                n += data[i - 1]
+                if data[i - 1] != 255:
+                    break
+        return n
+
+    while i < len(data):
+        token = data[i]
+        i += 1
+        n = length(token >> 4)
+        out += data[i:i + n]
+        i += n
+        if i >= len(data):
+            break    # the last part has no copy
+        back = int.from_bytes(data[i:i + 2], "little")
+        i += 2
+        n = length(token & 15) + 4
+        if not 0 < back <= len(out):
+            raise ValueError("damaged")
+        start = len(out) - back
+        piece = bytes(out[start:start + n])
+        out += (piece * (n // len(piece) + 1))[:n]
+    if len(out) != size:
+        raise ValueError("damaged")
+    return json.loads(out)
+
+
+def pack_session(session):
+    """One LZ4 block of plain bytes: valid, only not smaller."""
+    data = json.dumps(session).encode()
+    if len(data) < 15:
+        head = bytes([len(data) << 4])
+    else:
+        more = len(data) - 15
+        head = b"\xf0" + b"\xff" * (more // 255) + bytes([more % 255])
+    return SESSION_MAGIC + len(data).to_bytes(4, "little") + head + data
+
+
+def pinned_tabs(p):
+    """Address, title and container of each pinned web page. An open Firefox saves them every few seconds."""
+    for name in ("sessionstore.jsonlz4", "sessionstore-backups/recovery.jsonlz4",
+                 "sessionstore-backups/recovery.baklz4", "sessionstore-backups/previous.jsonlz4"):
+        with contextlib.suppress(FileNotFoundError):
+            session = unpack_session((p.dir / name).read_bytes())
+            break
+    else:
+        return []
+    # A clone numbers its containers from 1, in the same order.
+    numbers = {n: n for n in range(1, len(FRESH_CONTAINERS) + 1)}
+    with contextlib.suppress(FileNotFoundError):
+        listed = json.loads((p.dir / "containers.json").read_text())["identities"]
+        numbers = {c["userContextId"]: n for n, c in enumerate((c for c in listed if c.get("public")), 1)}
+    tabs = []
+    for window in session.get("windows", []):
+        for tab in window.get("tabs", []):
+            entries = tab.get("entries")
+            if not tab.get("pinned") or not entries:
+                continue
+            entry = entries[min(max(tab.get("index", len(entries)), 1), len(entries)) - 1]
+            if entry["url"].startswith(("https://", "http://")):
+                tabs.append({"entries": [{"url": entry["url"], "title": entry.get("title") or entry["url"]}],
+                             "index": 1, "pinned": True, "userContextId": numbers.get(tab.get("userContextId"), 0)})
+    return tabs
+
+
+def write_pinned_tabs(p, tabs):
+    write(p.dir / "sessionstore.jsonlz4", pack_session({
+        "version": ["sessionrestore", 1], "windows": [{"tabs": tabs, "selected": 1}], "selectedWindow": 1,
+        "session": {"state": "stopped"}}), 0o600)
+
+
+# ---- add-ons ----
+
+def fetch(url, limit):
+    if not url.startswith(AMO + "/"):
+        raise Problem(f"refusing to load from {url}")
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=30) as answer:
+        data = answer.read(limit + 1)
+    if len(data) > limit:
+        raise Problem(f"{url} is too large")
+    return data
+
+
+def download_addon(addon):
+    """The current version from addons.mozilla.org. Firefox checks Mozilla's signature itself."""
+    try:
+        info = json.loads(fetch(f"{AMO}/api/v5/addons/addon/{urllib.parse.quote(addon, safe='')}/", 4 * 1024 * 1024))
+        if info["guid"] != addon:
+            raise Problem(f"{addon}: addons.mozilla.org answered with {info['guid']}")
+        file = info["current_version"]["file"]
+        data = fetch(file["url"], MAX_XPI)
+    except urllib.error.HTTPError as e:
+        why = "not on addons.mozilla.org" if e.code == 404 else f"addons.mozilla.org says {e}"
+        raise Problem(f"{addon}: {why}") from None
+    except (OSError, KeyError, TypeError, ValueError) as e:
+        raise Problem(f"{addon}: download failed ({e})") from None
+    if file["hash"] != "sha256:" + hashlib.sha256(data).hexdigest():
+        raise Problem(f"{addon}: the download is damaged")
+    return data
+
+
+# ---- commands ----
+
+def write_entry(p, d):
+    if p.is_default:    # has Veonar's own "Firefox" entry (core/firefox/firefox.desktop)
+        p.entry.unlink(missing_ok=True)
+        return
+
+    def text(value):
+        return value.replace("\\", "\\\\")
+    run = f"veonar-firefox open {p.id}"
+    write(p.entry, f"""[Desktop Entry]
+Type=Application
+Name={text(d["name"])}
+GenericName=Web Browser
+Icon={text(d["icon"])}
+Exec={run} %u
+StartupWMClass={p.wm_class}
+StartupNotify=true
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec={run} --new-window
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec={run} --private-window
+""")
+
+
+def apply(p):
+    d = read_description(p.file)
+    if p.running():
+        raise Problem(f"\"{p.id}\" is open in Firefox: close it first")
+    if p.user_js.exists() and not p.user_js.read_text().startswith(USER_JS_MARK):
+        raise Problem(f"{p.user_js} is not from veonar-firefox: move its settings into {p.file}, then remove it")
+
+    themed = d.get("look") == "veonar"
+    for name in LOOK_FILES if themed else ():
+        file = p.dir / "chrome" / name
+        if file.exists() and not file.read_text(errors="replace").startswith(LOOK_MARK):
+            raise Problem(f"{file} is your own: move it away to use Veonar's look, or set \"look\" to \"firefox\"")
+
+    # Downloads first: they take longest and can fail.
+    known = p.state()["addons"]
+    downloads, failed = {}, []
+    for addon in d["addons"]:
+        if addon in known or addon in downloads or (p.dir / "extensions" / f"{addon}.xpi").exists():
+            continue
+        print(f"  add-on      {addon}: downloading")
+        try:
+            downloads[addon] = download_addon(addon)
+        except Problem as e:
+            failed.append(str(e))
+
+    with p.closed():
+        state, current, edits = p.state(), p.prefs(), {}
+        for pref, value in d["settings"].items():
+            if pref not in state["settings"] or not same(state["settings"][pref], value):
+                edits[pref] = value
+                print(f"  set         {pref} = {show(value)}")
+        # Gone from the file: back to Firefox's default, unless it was changed in Firefox.
+        for pref, value in (state["settings"] | state["enforced"]).items():
+            if pref not in d["settings"] and pref not in d["enforced"]:
+                if pref in current and same(current[pref], value):
+                    edits[pref] = None
+                    print(f"  default     {pref}")
+        for pref, value in d["enforced"].items():
+            if pref not in state["enforced"] or not same(state["enforced"][pref], value):
+                print(f"  enforce     {pref} = {show(value)}")
+        if "toolbar" in d and d["toolbar"] != state.get("toolbar"):
+            edits[TOOLBAR] = json.dumps(d["toolbar"], separators=(",", ":"))
+            # Skips an old clean-up that takes buttons out of a new profile's layout (home, library, sidebar).
+            edits["browser.proton.toolbar.version"] = 3
+            print("  toolbar     set")
+        was_themed = state.get("look") == "veonar"
+        if was_themed and not themed and LOOK_PREF not in d["settings"]:
+            edits[LOOK_PREF] = None
+        for name, source in LOOK_FILES.items():
+            file = p.dir / "chrome" / name
+            if themed:
+                write(file, f"{LOOK_MARK}: the look from {p.file}. Change it there. */\n"
+                            f"@import url(\"{(EXAMPLES / source).as_uri()}\");\n", 0o600)
+            elif file.exists() and file.read_text(errors="replace").startswith(LOOK_MARK):
+                file.unlink()
+        if themed != was_themed:
+            print(f"  look        {'veonar' if themed else 'firefox'}")
+        p.edit_prefs(edits)
+        write(p.user_js, "\n".join([
+            f"{USER_JS_MARK}: the enforced settings from {p.file}.",
+            "// Firefox reads this at every start. Change the file above, not this one.",
+            *(pref_line(k, v) for k, v in (BASE_PREFS | d["enforced"] | ({LOOK_PREF: True} if themed else {})).items())]) + "\n", 0o600)
+
+        for addon, data in downloads.items():
+            write(p.dir / "extensions" / f"{addon}.xpi", data, 0o600)
+            print(f"  add-on      {addon}: added")
+        for addon in state["addons"]:
+            if addon not in d["addons"]:
+                check_addon_id(addon)
+                (p.dir / "extensions" / f"{addon}.xpi").unlink(missing_ok=True)
+                print(f"  add-on      {addon}: removed")
+        # Only for a new profile: replacing containers would delete the logins in them.
+        if "containers" in d:
+            if not (p.dir / "containers.json").exists():
+                p.write_containers(d["containers"])
+                print(f"  containers  {', '.join(c['name'] for c in d['containers']) or 'none'}")
+            elif d["containers"] != state.get("containers", d["containers"]):
+                print("  containers  not changed: the file's list is only used for a new profile")
+
+        present = [a for a in d["addons"]
+                   if a in known or (p.dir / "extensions" / f"{a}.xpi").exists()]
+        p.write_state({"settings": d["settings"], "enforced": d["enforced"], "addons": present}
+                      | {k: d[k] for k in ("look", "toolbar", "containers") if k in d})
+
+    write_entry(p, d)
+    if failed:
+        raise Problem("the rest is done, but not these add-ons:\n  " + "\n  ".join(failed)
+                      + f"\nTry again: veonar-firefox apply {p.id}")
+    print(f"\"{d['name']}\" is up to date.")
+
+
+def save_description(p, d):
+    check_description(d, p.file)
+    write(p.file, json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
+def cmd_create(a):
+    p = Profile(a.id)
+    if p.dir.exists():
+        raise Problem(f"\"{p.id}\" exists already. After editing {p.file}: veonar-firefox apply {p.id}")
+    if p.file.exists():
+        if a.from_file or a.name:
+            raise Problem(f"{p.file} exists already: leave out --from and --name to use it")
+        print(f"Using {p.file}")
+    else:
+        source = a.from_file
+        if not source and p.id == "default" and (EXAMPLES / "default.json").exists():
+            source = "default"
+        if source and re.fullmatch(r"[a-z0-9-]+", source) and not Path(source).is_file():
+            source = EXAMPLES / f"{source}.json"
+        d = read_description(source) if source else dict(NEW_FILE)
+        d["name"] = a.name or d["name"] or f"Firefox {p.id.replace('-', ' ').title()}"
+        save_description(p, d)
+        print(f"Wrote {p.file}")
+    apply(p)
+    print(f"Start it from the launcher, or with: veonar-firefox open {p.id}")
+
+
+def overview(ident):
+    """One profile for the manager window."""
+    entry = {"id": ident, "name": ident, "default": False, "created": False, "open": False, "used": False, "problem": ""}
+    try:
+        p = Profile(ident)
+        entry |= {"default": p.is_default, "created": p.dir.is_dir(), "open": p.running(),
+                  "used": (p.dir / "places.sqlite").exists()}    # Firefox has run in it
+        entry["name"] = read_description(p.file)["name"]
+    except (Problem, OSError) as e:
+        entry["problem"] = str(e)
+    return entry
+
+
+def file_hash(p):
+    return hashlib.sha256(p.file.read_bytes()).hexdigest()
+
+
+def not_applied(p, d):
+    """Whether `apply` has something to do."""
+    def text(value):
+        return json.dumps(value, sort_keys=True)
+    state = p.state()
+    return (any(text(d[k]) != text(state[k]) for k in ("settings", "enforced"))
+            or d.get("look", "firefox") != state.get("look", "firefox")
+            or set(d["addons"]) != set(state["addons"])
+            or ("toolbar" in d and d["toolbar"] != state.get("toolbar")))
+
+
+def cmd_show(a):
+    """For the manager window: everything about one profile, as JSON."""
+    p = Profile(a.id)
+    d = read_description(p.file)
+    created = p.dir.is_dir()
+    print(json.dumps(overview(p.id) | {
+        "file": str(p.file), "link": p.file.is_symlink(), "hash": file_hash(p), "description": d,
+        "notApplied": created and not_applied(p, d),
+        "changes": [{"kind": c[0], "title": TITLES[c[0]], "id": c[1], "text": describe(c)}
+                    for c in (find_changes(p, d) if created else [])],
+    }, ensure_ascii=False))
+
+
+def cmd_write(a):
+    """For the manager window: a new description from stdin. HASH is the one it was based on."""
+    p = Profile(a.id)
+    if file_hash(p) != a.hash:
+        raise Problem(f"{p.file} was changed by something else: nothing written")
+    try:
+        d = json.load(sys.stdin)
+    except ValueError as e:
+        raise Problem(f"not valid JSON: {e}") from None
+    save_description(p, d)
+    if p.dir.is_dir():
+        write_entry(p, d)
+    print(file_hash(p))
+
+
+def cmd_manage(a):
+    try:
+        os.execvp("qs", ["qs", "ipc", "call", "firefox", "open"])
+    except FileNotFoundError:
+        raise Problem("the profile manager is part of Veonar's shell (quickshell), which is not installed") from None
+
+
+# ---- export and import ----
+
+def worth_a_look(d):
+    """Values that may say something about the user, to check before sharing."""
+    found = [f"{pref} = {show(value)}" for pref, value in (d["settings"] | d["enforced"]).items()
+             if isinstance(value, str) and re.search(r"https?://|file:|/home/|@|moz-extension:", value)]
+    if d["icon"].startswith("/"):
+        found.append(f"icon = {show(d['icon'])}")
+    if d.get("containers"):
+        found.append("containers: " + ", ".join(c["name"] for c in d["containers"]))
+    return found
+
+
+def cmd_export(a):
+    p = Profile(a.id)
+    d = read_description(p.file)
+    target = Path(a.file or f"{p.id}.json").expanduser()
+    if target.is_dir():
+        target /= f"{p.id}.json"
+    if target.exists():
+        if target.samefile(p.file):
+            raise Problem(f"{target} is the profile's own file")
+        if not a.yes:
+            raise Problem(f"{target} exists already (--yes replaces it)")
+    if not target.parent.is_dir():
+        raise Problem(f"there is no folder {target.parent}")
+    write(target, json.dumps({k: v for k, v in d.items() if k in ENTRIES}, indent=2, ensure_ascii=False) + "\n")
+    print(f"Wrote {target}: settings, add-on names and layout, no logins or history.")
+    if look := worth_a_look(d):
+        print("Before sharing it, look at:")
+        for line in look:
+            print(f"  {line}")
+    if p.dir.is_dir() and find_changes(p, d):
+        print(f"Not included: what you changed inside Firefox and didn't save (veonar-firefox changes {p.id})")
+
+
+def cmd_import(a):
+    source = Path(a.file).expanduser().resolve()
+    if source.is_file() and source.stat().st_size > 1024 * 1024:
+        raise Problem(f"{source} is too large for a profile description")
+    try:
+        d = read_description(source)
+    except OSError as e:
+        raise Problem(f"{source}: {e.strerror}") from None
+    ident = a.ident or re.sub(r"[^a-z0-9]+", "-", source.stem.lower()).strip("-")[:31].rstrip("-") or "imported"
+    if a.json:
+        print(json.dumps({"id": ident, "file": str(source), "description": d}, ensure_ascii=False))
+        return
+    p = Profile(ident)
+    if p.dir.exists() or p.file.exists():
+        raise Problem(f"there is a profile \"{p.id}\" already: choose another ID with --as")
+    if not a.yes:
+        print(f"{d['name']} ({source}) becomes the profile \"{p.id}\":")
+        for title, key in (("Settings", "settings"), ("Set at every start", "enforced")):
+            if d[key]:
+                print(f"\n{title}")
+                for pref, value in d[key].items():
+                    print(f"  {pref} = {json.dumps(value, ensure_ascii=False)}")
+        if "look" in d:
+            print(f"\nLook\n  {d['look']}")
+        if d["addons"]:
+            print("\nAdd-ons, from addons.mozilla.org")
+            for addon in d["addons"]:
+                print(f"  {addon}")
+        if d.get("containers"):
+            print("\nContainers\n  " + ", ".join(c["name"] for c in d["containers"]))
+        if "toolbar" in d:
+            print("\nToolbar layout\n  " + " ".join(layout(d["toolbar"]).get("nav-bar", [])))
+        print("\nSettings can weaken Firefox: only import files from people you trust.")
+        try:
+            answer = input("Import it? [y/N] ").strip().lower()
+        except EOFError:
+            answer = ""
+        if answer != "y":
+            print("Nothing imported.")
+            return
+    cmd_create(argparse.Namespace(id=p.id, from_file=str(source), name=None))
+
+
+def cmd_list(a):
+    ids = {f.stem for f in CONFIG.glob("*.json")} | {f.name for f in DATA.glob("*") if f.is_dir()}
+    if a.json:
+        print(json.dumps([overview(ident) for ident in sorted(ids)], ensure_ascii=False))
+        return
+    if not ids:
+        print("No profiles yet. Make one: veonar-firefox create daily")
+    for ident in sorted(ids):
+        try:
+            p = Profile(ident)
+            name = read_description(p.file)["name"]
+            note = "not created yet" if not p.dir.is_dir() else "open" if p.running() else ""
+            if p.is_default:
+                note = f"default, {note}" if note else "default"
+        except Problem as e:
+            name, note = "?", str(e)
+        print(f"{ident:<16} {name:<24} {note}".rstrip())
+
+
+def cmd_open(a):
+    if a.id and not a.url and not re.fullmatch(ID, a.id):    # open URL
+        a.id, a.url = None, a.id
+    p = Profile(a.id or default_id())
+    if p.id == "default" and not p.prefs_js.exists():
+        # The first start of "Firefox". Whatever goes wrong here, still open a browser.
+        try:
+            if p.file.exists():
+                apply(p)
+            else:
+                cmd_create(argparse.Namespace(id=p.id, from_file=None, name=None))
+        except (Problem, OSError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            p.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    p.need_data()
+    if a.url and a.url.startswith("-"):
+        raise Problem(f"not an address: {a.url}")
+    command = [FIREFOX, "--name", p.wm_class, "--profile", str(p.dir)]
+    if a.private_window:
+        command.append("--private-window")
+    elif a.new_window:
+        command.append("--new-window")
+    if a.url:
+        command.append(a.url)
+    try:
+        os.execv(FIREFOX, command)
+    except FileNotFoundError:
+        raise Problem("Firefox is not installed") from None
+
+
+def find_changes(p, d, everything=False):
+    """[(kind, name, old, new)]; the kinds are in TITLES"""
+    current, state, by_addons, found = p.prefs(), p.state(), p.set_by_addons(), []
+    policy_prefs, policy_addons = ({}, set()) if everything else set_by_policy()
+    listed = d["settings"] | d["enforced"]
+    applied = state["settings"] | state["enforced"]
+    for pref, value in sorted(current.items()):
+        if PRIVATE.search(pref) or (pref == LOOK_PREF and "veonar" in (d.get("look"), state.get("look"))):
+            continue
+        # As the last `apply` left it: then the file was edited, not Firefox.
+        if not everything and pref in applied and same(applied[pref], value):
+            continue
+        if pref in listed:
+            if not same(value, listed[pref]):
+                found.append(("changed", pref, listed[pref], value))
+        elif everything or not (NOISE.search(pref) or pref in by_addons or (pref in FRESH and same(FRESH[pref], value))
+                                or (pref in policy_prefs and same(policy_prefs[pref], value))):
+            found.append(("new", pref, None, value))
+    for pref, value in d["settings"].items():
+        # Firefox doesn't store a value that equals its default, so this has two possible reasons.
+        if pref not in current and same(state["settings"].get(pref), value):
+            found.append(("default", pref, value, None))
+    bar = p.toolbar(current)
+    if bar and not same_toolbar(bar, d.get("toolbar")) \
+            and (everything or "toolbar" not in state or not same_toolbar(bar, state["toolbar"])):
+        found.append(("toolbar", "toolbar", None, bar))
+    containers = p.containers()
+    expected = [(c["name"], c["icon"], c["color"]) for c in d["containers"]] if "containers" in d else FRESH_CONTAINERS
+    if containers is not None and [(c["name"], c["icon"], c["color"]) for c in containers] != expected:
+        found.append(("containers", "containers", None, containers))
+    addons = p.addons()
+    if addons is not None:
+        found += [("addon-new", i, None, name) for i, name in addons.items()
+                  if i not in d["addons"] and i not in policy_addons
+                  and (everything or i not in state["addons"])]
+        found += [("addon-gone", i, None, None) for i in d["addons"] if i in state["addons"] and i not in addons]
+    return found
+
+
+def describe(change):
+    kind, name, old, new = change
+    return {"changed": lambda: f"{name}: {show(old)} → {show(new)}",
+            "new": lambda: f"{name} = {show(new)}",
+            "default": lambda: f"{name}: Firefox's default (the file says {show(old)})",
+            "toolbar": lambda: "toolbar: " + " ".join(b.removesuffix(EXTENSION) for b in layout(new).get("nav-bar", [])),
+            "containers": lambda: "containers: " + (", ".join(f"{c['name']} ({c['color']})" for c in new) or "none"),
+            "addon-new": lambda: f"{new} ({name})",
+            "addon-gone": lambda: name}[kind]()
+
+
+TITLES = {"changed": "Different from the file", "new": "Not in the file",
+          "default": "Now Firefox's default, or the same as it",
+          "toolbar": "Toolbar layout", "containers": "Containers (the file's list is for new profiles)",
+          "addon-new": "Add-ons not in the file", "addon-gone": "Add-ons you removed"}
+
+
+def load_changes(a, everything=False):
+    p = Profile(a.id)
+    p.need_data()
+    d = read_description(p.file)
+    if p.running():
+        print("Firefox is open: the last changes may be missing until you close it.\n", file=sys.stderr)
+    return p, d, find_changes(p, d, everything)
+
+
+def cmd_changes(a):
+    p, d, found = load_changes(a, a.all)
+    for kind, title in TITLES.items():
+        if these := [c for c in found if c[0] == kind]:
+            print(title)
+            for change in these:
+                print(f"  {describe(change)}")
+            print()
+    print(f"Put them into the file: veonar-firefox save {p.id}" if found else "No changes.")
+
+
+def take_over(d, change, enforce=False):
+    """Puts one change from Firefox into a description, or into the state (same entries)."""
+    kind, name, old, new = change
+    if kind in ("changed", "new"):
+        d["settings"].pop(name, None)
+        d["enforced"].pop(name, None)
+        d["enforced" if enforce else "settings"][name] = new
+    elif kind == "default":
+        d["settings"].pop(name, None)
+    elif kind in ("toolbar", "containers"):
+        d[name] = new
+    elif kind == "addon-new":
+        if name not in d["addons"]:
+            d["addons"].append(name)
+    elif name in d["addons"]:
+        d["addons"].remove(name)
+
+
+def cmd_clone(a):
+    """A new profile like this one is in Firefox now; its file stays as it is."""
+    source, p = Profile(a.id), Profile(a.new_id)
+    d = read_description(source.file)
+    if p.dir.exists() or p.file.exists():
+        raise Problem(f"there is a profile \"{p.id}\" already: choose another ID")
+    if source.dir.is_dir():
+        for change in find_changes(source, d):
+            if change[1] not in d["enforced"]:
+                take_over(d, change)
+    d["name"] = a.name or f"{d['name']} copy"
+    save_description(p, d)
+    print(f"Wrote {p.file}")
+    try:
+        if tabs := pinned_tabs(source):
+            with p.closed():
+                write_pinned_tabs(p, tabs)
+            print(f"  pinned tabs {len(tabs)}")
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as e:
+        print(f"  pinned tabs not copied: can't read Firefox's session file ({e})")
+    apply(p)
+    print(f"Start it from the launcher, or with: veonar-firefox open {p.id}")
+
+
+def cmd_save(a):
+    p, d, found = load_changes(a, bool(a.names))    # by name, also what `changes` hides
+    state = p.state()
+    if a.names:
+        by_name = {c[1]: c for c in found}
+        for name in a.names:
+            if PRIVATE.search(name):
+                raise Problem(f"{name} is private data or belongs to one installation: not saved")
+            if name not in by_name:
+                raise Problem(f"{name} has no change to save")
+        chosen = [(by_name[n], a.enforced) for n in dict.fromkeys(a.names)]
+    else:
+        if not found:
+            print("No changes.")
+            return
+        print("y: put it into the file   e: the same, enforced at every start   n: no   q: stop here\n")
+        chosen = []
+        for change in found:
+            kind = change[0]
+            question = "Remove it from the file" if kind in ("default", "addon-gone") else "Save"
+            can_enforce = kind in ("changed", "new")
+            print(f"{TITLES[kind]}:\n  {describe(change)}")
+            try:
+                answer = input(f"  {question}? [y/{'e/' if can_enforce else ''}N/q] ").strip().lower()
+            except EOFError:
+                answer = "q"
+            if answer == "q":
+                break
+            if answer == "y" or (answer == "e" and can_enforce):
+                chosen.append((change, answer == "e" or a.enforced))
+    if not chosen:
+        print("Nothing saved.")
+        return
+    need_apply = False
+    for change, enforce in chosen:
+        kind, name, old, new = change
+        enforce = kind in ("changed", "new") and (enforce or name in d["enforced"])
+        take_over(d, change, enforce)
+        if enforce:
+            need_apply = True
+        else:
+            take_over(state, change)    # already so in the profile
+    save_description(p, d)
+    p.write_state(state)
+    print(f"Saved {len(chosen)} to {p.file}")
+    if need_apply:
+        print(f"To enforce them, close this Firefox and run: veonar-firefox apply {p.id}")
+
+
+def confirm_wipe(p, yes):
+    """Asks before the profile's data goes. True if it may."""
+    if yes:
+        return True
+    print(f"This deletes \"{p.id}\" for good: its logins, history, bookmarks, cookies and add-ons.")
+    print(f"  {p.dir}")
+    try:
+        answer = input(f"Type {p.id} to delete it: ").strip()
+    except EOFError:
+        answer = ""
+    if answer != p.id:
+        print("Nothing deleted.")
+    return answer == p.id
+
+
+def remove_file(p):
+    link = p.file.is_symlink()
+    p.file.unlink(missing_ok=True)
+    print(f"Removed {'the link ' if link else ''}{p.file}" + (", not the file it points to" if link else ""))
+
+
+def cmd_default(a):
+    old = Profile(default_id())
+    if not a.id:
+        print(old.id)
+        return
+    p = Profile(a.id)
+    if p.id == old.id:
+        print(f"\"{p.id}\" is the default already.")
+        return
+    p.need_data()
+    name = read_description(p.file)["name"]
+    if old.dir.is_symlink():
+        raise Problem(f"{old.dir} is a link: remove it yourself")
+    if old.dir.is_dir():
+        with old.closed():
+            # Firefox has never run in it: nothing to lose.
+            if (old.dir / "places.sqlite").exists():
+                print(f"\"{name}\" becomes the default and keeps its data. The old default goes.")
+                if not confirm_wipe(old, a.yes):
+                    return
+            write(DEFAULT_FILE, p.id + "\n")
+            shutil.rmtree(old.dir)
+        print(f"Removed \"{old.id}\".")
+    else:
+        write(DEFAULT_FILE, p.id + "\n")
+    old.entry.unlink(missing_ok=True)
+    p.entry.unlink(missing_ok=True)
+    # An untouched copy of Veonar's defaults is no work of the user's.
+    example = EXAMPLES / "default.json"
+    if old.id == "default" and old.file.exists() and example.exists() \
+            and read_description(old.file) == read_description(example):
+        old.file.unlink()
+    elif a.file and (old.file.exists() or old.file.is_symlink()):
+        remove_file(old)
+    elif old.file.exists():
+        print(f"Kept {old.file}: veonar-firefox create {old.id} makes a fresh profile from it.")
+    print(f"\"Firefox\" in the launcher now opens \"{name}\".")
+    if p.running():
+        print("It is open at the moment: close it once, so that its window belongs to the new entry.")
+
+
+def cmd_remove(a):
+    p = Profile(a.id)
+    was_default = p.is_default
+    if p.dir.is_symlink():
+        raise Problem(f"{p.dir} is a link: remove it yourself")
+    has_file = p.file.exists() or p.file.is_symlink()
+    if not p.dir.is_dir():
+        if a.file and has_file:
+            if not a.yes:
+                print(f"The profile itself is gone. This deletes what is left, its settings: {p.file}")
+                try:
+                    answer = input("Delete it? [y/N] ").strip().lower()
+                except EOFError:
+                    answer = ""
+                if answer != "y":
+                    print("Nothing deleted.")
+                    return
+            remove_file(p)
+        elif not p.entry.exists():
+            raise Problem(f"there is no profile \"{p.id}\"" + (f", only its file {p.file} (--file deletes it)" if has_file else ""))
+        if p.entry.exists():
+            p.entry.unlink()
+            print("Removed the leftover launcher entry.")
+        return
+    with p.closed():
+        if not confirm_wipe(p, a.yes):
+            return
+        shutil.rmtree(p.dir)
+        p.entry.unlink(missing_ok=True)
+    print(f"Removed \"{p.id}\".")
+    if was_default:
+        DEFAULT_FILE.unlink(missing_ok=True)
+        print("It was the default: \"Firefox\" in the launcher starts with a fresh profile.")
+    if a.file and has_file:
+        remove_file(p)
+    elif p.file.exists():
+        print(f"Kept {p.file}: veonar-firefox create {p.id} makes a fresh profile from it (remove {p.id} --file deletes it).")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="veonar-firefox", add_help=False)
+    parser.add_argument("-h", "--help", action="store_true")
+    commands = parser.add_subparsers(dest="command")
+    c = commands.add_parser("list")
+    c.set_defaults(run=cmd_list)
+    c.add_argument("--json", action="store_true")
+    commands.add_parser("manage").set_defaults(run=cmd_manage)
+    c = commands.add_parser("import")
+    c.set_defaults(run=cmd_import)
+    c.add_argument("file")
+    c.add_argument("--as", dest="ident", metavar="ID")
+    c.add_argument("--yes", action="store_true")
+    c.add_argument("--json", action="store_true")
+    for name, run in (("create", cmd_create), ("open", cmd_open), ("apply", lambda a: apply(Profile(a.id))),
+                      ("changes", cmd_changes), ("save", cmd_save), ("default", cmd_default),
+                      ("remove", cmd_remove), ("export", cmd_export), ("clone", cmd_clone), ("show", cmd_show), ("write", cmd_write)):
+        c = commands.add_parser(name)
+        c.set_defaults(run=run)
+        c.add_argument("id", nargs="?" if name in ("open", "default") else None)
+        if name == "create":
+            c.add_argument("--name")
+            c.add_argument("--from", dest="from_file", metavar="FILE")
+        elif name == "open":
+            c.add_argument("--new-window", action="store_true")
+            c.add_argument("--private-window", action="store_true")
+            c.add_argument("url", nargs="?")
+        elif name == "changes":
+            c.add_argument("--all", action="store_true")
+        elif name == "save":
+            c.add_argument("names", nargs="*", metavar="NAME")
+            c.add_argument("--enforced", action="store_true")
+        elif name == "export":
+            c.add_argument("file", nargs="?")
+            c.add_argument("--yes", action="store_true")
+        elif name == "clone":
+            c.add_argument("new_id")
+            c.add_argument("--name")
+        elif name == "write":
+            c.add_argument("hash")
+        elif name in ("default", "remove"):
+            c.add_argument("--file", action="store_true")
+            c.add_argument("--yes", action="store_true")
+    a = parser.parse_args()
+    if a.help or not a.command:
+        print(__doc__.strip())
+        return 0
+    if os.geteuid() == 0:
+        raise Problem("run this as your normal user")
+    a.run(a)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Problem as e:
+        print(f"error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

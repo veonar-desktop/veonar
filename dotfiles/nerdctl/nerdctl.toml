@@ -1,0 +1,4 @@
+# Where nerdctl looks for CDI specs (GPU access in containers). Rootless nerdctl doesn't
+# find the system-wide ones by itself; the Nvidia toolkit writes /var/run/cdi/nvidia.yaml
+# at boot. Harmless without an Nvidia GPU.
+cdi_spec_dirs = ["/etc/cdi", "/var/run/cdi"]

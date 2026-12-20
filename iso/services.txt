@@ -1,0 +1,12 @@
+# Services enabled on the ISO: <unit>  <link in /etc/systemd/system>
+# (There is no running systemd at build time, so no `systemctl enable`.)
+greetd.service                      display-manager.service
+NetworkManager.service              multi-user.target.wants/NetworkManager.service
+NetworkManager-dispatcher.service   dbus-org.freedesktop.nm-dispatcher.service
+bluetooth.service                   bluetooth.target.wants/bluetooth.service
+bluetooth.service                   dbus-org.bluez.service
+power-profiles-daemon.service       graphical.target.wants/power-profiles-daemon.service
+ufw.service                         multi-user.target.wants/ufw.service
+cups.socket                         sockets.target.wants/cups.socket
+systemd-timesyncd.service           sysinit.target.wants/systemd-timesyncd.service
+systemd-timesyncd.service           dbus-org.freedesktop.timesync1.service

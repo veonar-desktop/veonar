@@ -1,0 +1,16 @@
+GNU Unifont, the font of the GRUB theme (unifont-regular-16.pf2 in
+theme/grub/poly-dark/poly-dark.tar.gz), in GRUB's format as it comes with the theme.
+Copyright by the contributors of GNU Unifont, named at the source.
+Source: https://unifoundry.com/unifont/
+License: GPL-2.0-or-later with the GNU Font Embedding Exception.
+
+Unifont is used here under version 3 of the GPL, whose full text is in the file LICENSE of
+this repository. The exception:
+
+As a special exception, if you create a document which uses this font, and embed this font or
+unaltered portions of this font into the document, this font does not by itself cause the
+resulting document to be covered by the GNU General Public License. This exception does not
+however invalidate any other reasons why the document might be covered by the GNU General
+Public License. If you modify this font, you may extend this exception to your version of the
+font, but you are not obligated to do so. If you do not wish to do so, delete this exception
+statement from your version.

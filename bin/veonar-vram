@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# veonar-vram — GPU memory use of the first Nvidia GPU, for the bar (Vram.qml).
+# Prints JSON {"text": "<icon> N%", "tooltip": "used/total MiB"}.
+# Exit 1 (no output) when there is no Nvidia driver: the bar then hides the pill.
+
+command -v nvidia-smi >/dev/null && [[ -e /proc/driver/nvidia/version ]] || exit 1
+
+IFS=', ' read -r used total < <(nvidia-smi --query-gpu=memory.used,memory.total \
+    --format=csv,noheader,nounits 2>/dev/null | head -n1)
+[[ $used =~ ^[0-9]+$ && $total =~ ^[0-9]+$ ]] && (( total > 0 )) || exit 1
+
+printf '{"text": "󰢮 %d%%", "tooltip": "%s/%s MiB"}\n' $(( 100 * used / total )) "$used" "$total"

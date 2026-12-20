@@ -1,0 +1,11 @@
+# Optional: AI / local models (needs nvidia)
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- cuda ---
+cuda
+cudnn
+
+# --- local models ---
+ollama-cuda
+llama-cpp
+ggml-cuda

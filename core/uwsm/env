@@ -1,0 +1,9 @@
+export XCURSOR_THEME=Bibata-Modern-Classic
+export XCURSOR_SIZE=24
+# Nvidia only: on Intel/AMD these would break video decoding and GLX apps.
+if [ -e /proc/driver/nvidia/version ]; then
+    export LIBVA_DRIVER_NAME=nvidia
+    export __GLX_VENDOR_LIBRARY_NAME=nvidia
+    export NVD_BACKEND=direct
+fi
+# Never set GTK_THEME here: it makes libadwaita (GNOME) apps drop their own styling.

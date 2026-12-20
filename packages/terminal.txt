@@ -1,0 +1,54 @@
+# Veonar terminal — standalone, usable on any Arch system (also part of base)
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- shell ---
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+
+# --- tools ---
+fzf
+fd
+zoxide
+ranger
+bat
+less
+htop
+tree
+jq
+tldr
+ncdu
+tmux
+imagemagick
+yt-dlp
+calcurse
+fastfetch
+progress
+axel
+figlet
+cava
+asciinema
+dmidecode
+evtest
+
+# --- network ---
+nmap
+tcpdump
+iftop
+bind
+ipcalc
+socat
+openbsd-netcat
+speedtest-cli
+sshfs
+
+# --- editor ---
+neovim
+tree-sitter-cli
+lua-language-server
+pyright
+ruff
+gopls
+bash-language-server
+yaml-language-server
+dockerfile-language-server

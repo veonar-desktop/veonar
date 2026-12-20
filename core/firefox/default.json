@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "name": "Firefox",
+  "icon": "firefox",
+  "look": "veonar",
+  "settings": {
+    "sidebar.verticalTabs": true,
+    "sidebar.position_start": false,
+    "sidebar.main.tools": "opentabs,history",
+    "sidebar.newTool.migration.passwords": "{\"visibilityPref\":\"browser.contextual-password-manager.enabled\",\"alreadyShown\":true}",
+    "browser.startup.page": 3,
+    "browser.toolbars.bookmarks.visibility": "never",
+    "browser.tabs.hoverPreview.showThumbnails": false,
+    "media.videocontrols.picture-in-picture.video-toggle.enabled": false,
+    "privacy.userContext.newTabContainerOnLeftClick.enabled": true
+  },
+  "enforced": {},
+  "addons": [],
+  "toolbar": {
+    "placements": {
+      "widget-overflow-fixed-list": [],
+      "unified-extensions-area": [],
+      "nav-bar": [
+        "back-button",
+        "forward-button",
+        "stop-reload-button",
+        "customizableui-special-spring1",
+        "vertical-spacer",
+        "urlbar-container",
+        "customizableui-special-spring5",
+        "downloads-button",
+        "reset-pbm-toolbar-button",
+        "unified-extensions-button",
+        "ublock0_raymondhill_net-browser-action",
+        "alltabs-button",
+        "smartwindow-group-tabs-button",
+        "ai-window-toggle",
+        "sidebar-button"
+      ],
+      "toolbar-menubar": ["menubar-items"],
+      "TabsToolbar": [],
+      "vertical-tabs": ["tabbrowser-tabs"],
+      "PersonalToolbar": ["import-button", "personal-bookmarks"]
+    },
+    "seen": [
+      "reset-pbm-toolbar-button",
+      "ublock0_raymondhill_net-browser-action",
+      "ai-window-toggle",
+      "smartwindow-group-tabs-button",
+      "developer-button",
+      "screenshot-button"
+    ],
+    "dirtyAreaCache": [
+      "unified-extensions-area",
+      "nav-bar",
+      "TabsToolbar",
+      "vertical-tabs",
+      "PersonalToolbar",
+      "toolbar-menubar"
+    ],
+    "currentVersion": 28,
+    "newElementCount": 5
+  },
+  "containers": [
+    { "name": "Personal", "icon": "fingerprint", "color": "green" },
+    { "name": "Work", "icon": "briefcase", "color": "red" }
+  ]
+}

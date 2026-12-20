@@ -1,0 +1,22 @@
+# Builds the Veonar live ISO in a container. Result: iso/out/*.iso — see iso/README.md
+name: veonar-iso
+
+services:
+  builder:
+    build: ./builder
+    image: veonar-iso-builder
+    # From the mounted repo, so script changes work without building the image again.
+    entrypoint: ["bash", "/veonar/iso/builder/scripts/build.sh"]
+    # mkarchiso mounts /proc, /dev etc. inside the new system: needs real root
+    # (sudo nerdctl), rootless containers can't do that.
+    privileged: true
+    network_mode: host
+    volumes:
+      - ..:/veonar:ro
+      - ./out:/out
+      - pacman-cache:/var/cache/pacman/pkg
+      - work:/work
+
+volumes:
+  pacman-cache:   # downloaded packages, so the next build is faster
+  work:           # emptied after every build

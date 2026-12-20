@@ -1,0 +1,26 @@
+# Secrets — never commit
+priv.zsh
+*.priv.*
+.env
+.env.*
+*.key
+*.pem
+*.sec.asc
+revoke.asc
+secrets/
+
+# Backups and editor leftovers
+*.bak
+*.orig
+*.swp
+*~
+
+# Build output (later: packages, ISO)
+*.pkg.tar.*
+*.iso
+/build/
+/pkgs/*/src/
+/pkgs/*/pkg/
+/pkgs/*/veonar/
+/iso/out/*
+!/iso/out/.gitkeep

@@ -1,0 +1,82 @@
+/* Veonar's Gruvbox colors for Firefox's own pages: settings, add-ons, new tabs, errors.
+ *
+ * Imported by the userContent.css of profiles with "look": "veonar". Only the pages listed
+ * here: websites keep their own colors. Not about:blank, which websites use for frames.
+ * The color values are the same as in veonar-chrome.css. Keep the two in step.
+ */
+
+@-moz-document url-prefix("about:home"),
+               url-prefix("about:newtab"),
+               url-prefix("about:privatebrowsing"),
+               url-prefix("about:preferences"),
+               url-prefix("about:settings"),
+               url-prefix("about:addons"),
+               url-prefix("about:config"),
+               url-prefix("about:support"),
+               url-prefix("about:policies"),
+               url-prefix("about:profiles"),
+               url-prefix("about:protections"),
+               url-prefix("about:logins"),
+               url-prefix("about:processes"),
+               url-prefix("about:memory"),
+               url-prefix("about:networking"),
+               url-prefix("about:performance"),
+               url-prefix("about:neterror"),
+               url-prefix("about:certerror"),
+               url-prefix("about:httpsonlyerror"),
+               url-prefix("about:sessionrestore"),
+               url-prefix("about:welcomeback"),
+               url-prefix("about:tabcrashed"),
+               url-prefix("about:blocked"),
+               url-prefix("about:about"),
+               url-prefix("about:license"),
+               url-prefix("about:rights"),
+               url-prefix("about:credits"),
+               url-prefix("chrome://browser/content/blanktab.html") {
+
+:root {
+  color-scheme: dark !important;
+
+  --background-color-canvas: #282828 !important;
+  --background-color-box: #32302f !important;
+  --text-color: #d5c4a1 !important;
+  --text-color-deemphasized: #a89984 !important;
+  --text-color-error: #ea6962 !important;
+  --border-color: #504945 !important;
+  --border-color-deemphasized: #504945 !important;
+  --border-color-interactive: #7c6f64 !important;
+  --icon-color: #d5c4a1 !important;
+  --icon-color-critical: #ea6962 !important;
+  --icon-color-success: #8ec07c !important;
+  --icon-color-warning: #d8a657 !important;
+
+  --color-accent-primary: #b8bb26 !important;
+  --color-accent-primary-hover: #a9b665 !important;
+  --color-accent-primary-active: #a9b665 !important;
+  --color-accent-primary-selected: #b8bb26 !important;
+  --color-accent-attention: #b8bb26 !important;
+  --text-color-accent-primary-selected: #282828 !important;
+  --focus-outline-color: #b8bb26 !important;
+  --link-color: #b8bb26 !important;
+  --link-color-hover: #a9b665 !important;
+  --link-color-active: #a9b665 !important;
+  --link-color-visited: #d3869b !important;
+
+  --button-background-color-primary: #b8bb26 !important;
+  --button-background-color-primary-hover: #a9b665 !important;
+  --button-background-color-primary-active: #a9b665 !important;
+  --button-text-color: #d5c4a1 !important;
+  --button-text-color-primary: #282828 !important;
+  --button-text-color-primary-hover: #282828 !important;
+  --button-text-color-primary-active: #282828 !important;
+  --input-background-color: #3c3836 !important;
+  --input-text-color: #d5c4a1 !important;
+
+  --newtab-background-color: #282828 !important;
+  --newtab-background-color-secondary: #32302f !important;
+  --newtab-text-primary-color: #d5c4a1 !important;
+
+  background-color: #282828 !important;
+}
+
+}

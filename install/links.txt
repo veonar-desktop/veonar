@@ -1,0 +1,24 @@
+# User configuration links: <path in repo>  <target in $HOME>
+# The target becomes a symlink to the repo path. '~' means $HOME.
+
+core/quickshell                 ~/.config/quickshell
+core/hypr                       ~/.config/hypr
+core/uwsm                       ~/.config/uwsm
+
+dotfiles/zsh/.zshrc             ~/.zshrc
+dotfiles/zsh/.zprofile          ~/.zprofile
+dotfiles/tmux/.tmux.conf        ~/.tmux.conf
+dotfiles/kitty                  ~/.config/kitty
+dotfiles/nvim                   ~/.config/nvim
+dotfiles/nerdctl/nerdctl.toml   ~/.config/nerdctl/nerdctl.toml
+dotfiles/code/settings.json     ~/.config/Code - OSS/User/settings.json
+
+theme/gtk-3.0/settings.ini      ~/.config/gtk-3.0/settings.ini
+theme/gtk-4.0/settings.ini      ~/.config/gtk-4.0/settings.ini
+theme/gtk/gruvbox.css           ~/.config/gtk-3.0/gtk.css
+theme/gtk/gruvbox.css           ~/.config/gtk-4.0/gtk.css
+theme/qt/qt5ct.conf             ~/.config/qt5ct/qt5ct.conf
+theme/qt/gruvbox.conf           ~/.config/qt5ct/colors/veonar.conf
+theme/qt/qt6ct.conf             ~/.config/qt6ct/qt6ct.conf
+theme/qt/gruvbox.conf           ~/.config/qt6ct/colors/veonar.conf
+theme/qt/VeonarGruvbox.colors   ~/.local/share/color-schemes/VeonarGruvbox.colors

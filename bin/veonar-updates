@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# veonar-updates — count available updates for the bar (Updates.qml). Prints JSON:
+#   {"text": "<icon> N", "tooltip": "...", "count": N, "error": false}
+#
+# Never changes the system: `checkupdates` (pacman-contrib) syncs a private copy of
+# the package databases, so this can't cause a partial upgrade (unlike `pacman -Sy`).
+# Sources: pacman, Flatpak, and the AUR only if paru is installed.
+
+# The bar watches this file for finished upgrades; it must exist before the watch starts.
+marker=${XDG_CACHE_HOME:-$HOME/.cache}/veonar/upgraded
+[[ -e $marker ]] || { mkdir -p "${marker%/*}"; : > "$marker"; }
+
+icon_ok=$''      # nf-fa-download
+icon_err=$''     # nf-fa-exclamation_circle
+
+json() {  # text tooltip count error
+    printf '{"text": "%s", "tooltip": "%s", "count": %s, "error": %s}\n' "$1" "$2" "$3" "$4"
+}
+
+errors=()
+
+repo=$(checkupdates 2>/dev/null); rc=$?
+# checkupdates: 0 = updates, 2 = none, anything else = error (e.g. offline)
+case $rc in
+    0) n_repo=$(grep -c . <<< "$repo") ;;
+    2) n_repo=0 ;;
+    *) n_repo=0; errors+=("pacman") ;;
+esac
+
+n_flatpak=0
+if command -v flatpak >/dev/null; then
+    if out=$(flatpak remote-ls --updates --columns=application 2>/dev/null); then
+        n_flatpak=$(grep -c . <<< "$out")
+    else
+        errors+=("flatpak")
+    fi
+fi
+
+n_aur=0
+if command -v paru >/dev/null; then
+    n_aur=$(paru -Qua 2>/dev/null | grep -c .)
+fi
+
+total=$(( n_repo + n_flatpak + n_aur ))
+tip="pacman: $n_repo\\nflatpak: $n_flatpak"
+command -v paru >/dev/null && tip+="\\nAUR: $n_aur"
+
+if (( ${#errors[@]} )) && (( total == 0 )); then
+    json "$icon_err" "Could not check: ${errors[*]}" 0 true
+else
+    (( ${#errors[@]} )) && tip+="\\n(could not check: ${errors[*]})"
+    json "$icon_ok $total" "Updates: $total\\n$tip" "$total" false
+fi

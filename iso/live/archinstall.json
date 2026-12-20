@@ -1,0 +1,11 @@
+{
+  "hostname": "veonar",
+  "kernels": ["linux"],
+  "bootloader_config": { "bootloader": "Grub", "uki": false, "removable": true },
+  "network_config": { "type": "nm" },
+  "profile_config": { "profile": { "main": "Minimal" } },
+  "locale_config": { "kb_layout": "us", "sys_enc": "UTF-8", "sys_lang": "en_US" },
+  "swap": { "enabled": true, "algorithm": "zstd" },
+  "ntp": true,
+  "packages": ["git"]
+}

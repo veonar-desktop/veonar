@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# veonar-upgrade — upgrade the whole system: pacman → Flatpak → AUR (only if paru).
+# Started by Ctrl+Alt+U or a click on the bar's update pill, in a kitty window.
+# Afterwards the bar's counter refreshes (it watches ~/.cache/veonar/upgraded).
+
+set -uo pipefail
+
+bold=$'\e[1m' yellow=$'\e[1;33m' green=$'\e[32m' reset=$'\e[0m'
+say()  { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
+warn() { printf '%s  !! %s%s\n' "$yellow" "$*" "$reset"; }
+
+finish() {
+    mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/veonar"
+    # Write content (not just touch): the bar's file watcher reacts to modifications.
+    date +%s > "${XDG_CACHE_HOME:-$HOME/.cache}/veonar/upgraded"
+    read -rp $'\nPress Return to close… ' _
+}
+trap finish EXIT
+
+say "Checking for updates"
+repo=$(checkupdates 2>/dev/null)
+flat=$(command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=application 2>/dev/null)
+aur=$(command -v paru >/dev/null && paru -Qua 2>/dev/null)
+
+[[ -n $repo ]] && { echo "pacman:";  sed 's/^/  /' <<< "$repo"; }
+[[ -n $flat ]] && { echo "flatpak:"; sed 's/^/  /' <<< "$flat"; }
+[[ -n $aur  ]] && { echo "AUR:";     sed 's/^/  /' <<< "$aur"; }
+if [[ -z $repo$flat$aur ]]; then
+    printf '%sEverything is up to date.%s\n' "$green" "$reset"
+    exit 0
+fi
+
+# These only take effect after a reboot.
+reboot_pkgs=$(printf '%s\n%s\n' "$repo" "$aur" \
+    | grep -oE '^(linux[^ ]*|nvidia[^ ]*|mesa|systemd|hyprland|aquamarine) ' | sort -u | tr -d ' ' | paste -sd' ')
+[[ -n $reboot_pkgs ]] && warn "needs a reboot afterwards: $reboot_pkgs"
+
+read -rp $'\nUpgrade now? [Y/n] ' ans
+[[ $ans == [nN]* ]] && exit 0
+
+failed=0
+say "pacman"
+sudo pacman -Syu || failed=1
+if [[ -n $flat ]]; then
+    say "Flatpak"
+    flatpak update -y || failed=1
+fi
+if command -v paru >/dev/null; then
+    say "AUR (paru)"
+    paru -Sua || failed=1
+fi
+
+if (( failed )); then
+    warn "something failed — read the output above"
+else
+    printf '\n%sSystem is up to date.%s\n' "$green" "$reset"
+fi
+
+if [[ -n $reboot_pkgs ]] && (( ! failed )); then
+    read -rp "Reboot now? [y/N] " ans
+    [[ $ans == [yY]* ]] && systemctl reboot
+fi

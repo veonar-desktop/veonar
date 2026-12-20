@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# veonar-brightness — screen brightness for the bar (Brightness.qml).
+#
+#   veonar-brightness          print the current brightness
+#   veonar-brightness up|down  change it by 5%, then print it
+#
+# Laptop panels use the kernel backlight (brightnessctl). Without one, external
+# monitors are controlled over DDC/CI (ddcutil).
+# Prints JSON {"text": "<icon> N%", "tooltip": "..."}. Exit 1 without output when
+# neither works: the bar then hides the pill.
+
+STEP=5
+
+emit() {
+    local val=$1 icon
+    if   (( val >= 80 )); then icon=$'\U000f00e0'
+    elif (( val >= 60 )); then icon=$'\U000f00df'
+    elif (( val >= 40 )); then icon=$'\U000f00de'
+    elif (( val >= 20 )); then icon=$'\U000f00dd'
+    else                       icon=$'\U000f00dc'
+    fi
+    printf '{"text": "%s %d%%", "tooltip": "Brightness: %d%%"}\n' "$icon" "$val" "$val"
+}
+
+# ---- laptop panel ------------------------------------------------------------
+if compgen -G '/sys/class/backlight/*' >/dev/null; then
+    # Same curve and minimum as the brightness keys (core/hypr/config.lua).
+    ctl=(brightnessctl -c backlight -e4 -n2)
+    case ${1:-} in
+        up)   "${ctl[@]}" -q set "$STEP%+" ;;
+        down) "${ctl[@]}" -q set "$STEP%-" ;;
+    esac
+    # device,class,current,percent%,max
+    val=$("${ctl[@]}" -m info 2>/dev/null | head -n1 | cut -d, -f4)
+    val=${val%\%}
+    [[ $val =~ ^[0-9]+$ ]] || exit 1
+    emit "$val"
+    exit 0
+fi
+
+# ---- external monitor --------------------------------------------------------
+# DDC is slow: keep the wanted value in a file and write it once scrolling stops.
+VCP_CODE=10
+DEBOUNCE_SECONDS=5
+dir=${XDG_RUNTIME_DIR:-/tmp}
+state=$dir/veonar-brightness
+pending=$dir/veonar-brightness.pid
+
+if [[ ! -s $state ]]; then
+    val=$(ddcutil getvcp "$VCP_CODE" 2>/dev/null | grep -oP 'current value =\s*\K[0-9]+' | head -n1)
+    [[ -n $val ]] || exit 1
+    echo "$val" > "$state"
+fi
+val=$(< "$state")
+
+case ${1:-} in
+    up)   val=$(( val + STEP )) ;;
+    down) val=$(( val - STEP )) ;;
+    *)    emit "$val"; exit 0 ;;
+esac
+(( val < 0 ))   && val=0
+(( val > 100 )) && val=100
+echo "$val" > "$state"
+
+[[ -s $pending ]] && kill "$(< "$pending")" 2>/dev/null
+# Detached from stdout, or the bar would wait for it before showing the new value.
+(
+    sleep "$DEBOUNCE_SECONDS"
+    rm -f "$pending"
+    ddcutil setvcp "$VCP_CODE" "$(< "$state")"
+) >/dev/null 2>&1 &
+echo $! > "$pending"
+disown
+emit "$val"

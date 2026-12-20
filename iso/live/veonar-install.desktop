@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Veonar
+Comment=Install Veonar on this computer
+Exec=kitty --title "Install Veonar" /usr/local/bin/veonar-install
+Icon=system-software-install
+Categories=System;

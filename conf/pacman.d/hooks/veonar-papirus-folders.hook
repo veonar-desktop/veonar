@@ -1,0 +1,11 @@
+# An update of papirus-icon-theme resets the folder color: put the saved one back.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = papirus-icon-theme
+
+[Action]
+Description = Restoring the Papirus folder color...
+When = PostTransaction
+Exec = /usr/local/bin/papirus-folders -R

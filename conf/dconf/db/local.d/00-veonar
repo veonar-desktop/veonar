@@ -1,0 +1,21 @@
+# Veonar desktop defaults (gsettings). Installed to /etc/dconf/db/local.d/; the
+# installer runs `dconf update` afterwards.
+# System-wide defaults: anything a user sets with gsettings or an app wins.
+# Keep the theme names in line with theme/gtk-*/settings.ini. The Gruvbox colors are in
+# theme/gtk/gruvbox.css.
+
+[org/gnome/desktop/interface]
+gtk-theme='adw-gtk3-dark'
+icon-theme='Papirus-Dark'
+cursor-theme='Bibata-Modern-Classic'
+cursor-size=24
+color-scheme='prefer-dark'
+accent-color='green'
+
+# nemo reads its own (Cinnamon) settings
+[org/cinnamon/desktop/interface]
+icon-theme='Papirus-Dark'
+
+# (this schema's path really has no "default-")
+[org/cinnamon/desktop/applications/terminal]
+exec='kitty'

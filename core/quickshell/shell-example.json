@@ -1,0 +1,31 @@
+// Your own shell settings. Copy this file, then change the copy:
+//
+//   mkdir -p ~/.config/veonar && cp ~/.config/quickshell/shell-example.json ~/.config/veonar/shell.json
+//
+// Changes apply when you save. These are the defaults: delete the lines you don't change, so
+// you keep getting Veonar's newer ones. Comments need their own line.
+{
+    "bar": {
+        // 24 to 60
+        "height": 30,
+        // Leave a name out to hide it, or change the order. Some hide by themselves, like the
+        // battery on a desktop.
+        "left": ["launcher", "workspaces"],
+        "right": ["cpu", "memory", "vram", "temperature", "volume", "brightness", "updates",
+                  "containers", "battery", "clock", "tray", "logout"],
+        // the window title in the middle
+        "title": true
+    },
+
+    "fontSize": 12,
+    "iconSize": 16,
+
+    // dddd = weekday, MMMM = month, dd = day, yyyy = year, HH:mm = 24 hours, h:mm AP = 12 hours
+    "clock": "dddd, MMMM dd, yyyy (HH:mm)",
+
+    // Every color name is in ~/.config/quickshell/Theme.qml. green is the accent.
+    "colors": {
+        "green": "#a9b665",
+        "greenBr": "#b8bb26"
+    }
+}

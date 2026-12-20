@@ -1,0 +1,27 @@
+# Veonar's "Firefox": opens the default profile (docs/firefox.md). Installed in
+# /usr/local/share/applications, where it wins over the entry of the firefox package.
+[Desktop Entry]
+Type=Application
+Name=Firefox
+GenericName=Web Browser
+Comment=Fast and private browser
+Keywords=Internet;WWW;Browser;Web;Explorer;
+Icon=firefox
+Exec=veonar-firefox open %u
+StartupWMClass=firefox
+StartupNotify=true
+Categories=Network;WebBrowser;
+MimeType=application/json;application/pdf;application/rdf+xml;application/rss+xml;application/x-xpinstall;application/xhtml+xml;application/xml;audio/flac;audio/ogg;audio/webm;image/avif;image/gif;image/jpeg;image/png;image/svg+xml;image/webp;text/html;text/xml;video/ogg;video/webm;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/mailto;
+Actions=new-window;new-private-window;manage-profiles;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=veonar-firefox open --new-window
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=veonar-firefox open --private-window
+
+[Desktop Action manage-profiles]
+Name=Manage Profiles
+Exec=veonar-firefox manage

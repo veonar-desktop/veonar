@@ -1,0 +1,19 @@
+# VS Code extensions for the 'dev' group.
+
+# --- python: basedpyright gives the semantic highlighting (python.languageServer = None) ---
+ms-python.python
+detachhead.basedpyright
+ms-python.debugpy
+ms-python.autopep8
+
+# --- jupyter ---
+ms-toolsai.jupyter
+ms-toolsai.jupyter-keymap
+ms-toolsai.jupyter-renderers
+ms-toolsai.vscode-jupyter-cell-tags
+ms-toolsai.vscode-jupyter-slideshow
+
+# --- containers / templates ---
+ms-azuretools.vscode-containers
+joelhill.go-template
+samuelcolvin.jinjahtml

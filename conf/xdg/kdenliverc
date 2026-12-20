@@ -1,0 +1,3 @@
+# Kdenlive defaults; ~/.config/kdenliverc wins.
+[UiSettings]
+ColorScheme=VeonarGruvbox

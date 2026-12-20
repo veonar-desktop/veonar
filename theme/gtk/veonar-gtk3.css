@@ -1,0 +1,5 @@
+/* "Veonar" GTK 3 theme: adw-gtk3-dark plus our colors, as an installed theme. Used by apps
+ * running as root (gparted), which can't read the user's gtk.css. The installer puts this
+ * and gruvbox.css in /usr/local/share/themes/Veonar/gtk-3.0/. */
+@import url("file:///usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css");
+@import url("gruvbox.css");

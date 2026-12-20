@@ -1,0 +1,12 @@
+# In Veonar's package lists, but not on the live system. A Veonar installed from the
+# ISO still gets them: install.sh reads the full lists.
+
+# --- snapshots: the live system has no btrfs root ---
+snapper
+snap-pac
+grub-btrfs
+
+linux-headers  # only for building kernel modules
+
+# --- not allowed on an ISO that is passed on ---
+obsidian  # its terms forbid redistribution (obsidian.md/terms); install.sh downloads it from Arch

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# veonar-greeter — Veonar's login screen, started by greetd (as user "greeter").
+#
+# Runs core/greeter in a bare Hyprland. If that crashes, doesn't start, or shows nothing
+# within 20 seconds, tuigreet takes over, so there is always a way to log in.
+# What went wrong: journalctl -t veonar-greeter
+#
+#   veonar-greeter             the login screen, with tuigreet as fallback
+#   veonar-greeter --tuigreet  tuigreet right away
+
+dir=${VEONAR_GREETER_DIR:-/usr/share/veonar/greeter}
+timeout=${VEONAR_GREETER_TIMEOUT:-20}
+
+fallback() {
+    exec tuigreet --cmd "${VEONAR_GREETER_SESSION:-uwsm start hyprland.desktop}" -t --remember --remember-user-session \
+        --user-menu --asterisks --greeting 'Welcome to Veonar' \
+        --theme 'border=darkgray;container=black;title=yellow;time=gray;greet=white;prompt=white;input=brightwhite;input-cursor=yellow;action=darkgray;button=green'
+}
+
+case ${1:-} in
+    --tuigreet) fallback ;;
+    --ui)  # inside Hyprland; exit code 42 = login worked
+        qs -p "$dir/shell.qml"
+        code=$?
+        echo "login screen exited with code $code"
+        [[ $code -eq 42 ]] && touch "$VEONAR_GREETER_STATE/done"
+        touch "$VEONAR_GREETER_STATE/closed"
+        exit ;;
+esac
+
+state=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/veonar-greeter.XXXXXX") || fallback
+pid=''
+
+stop_hyprland() {
+    [[ -n $pid ]] || return
+    kill "$pid" 2>/dev/null
+    for _ in {1..30}; do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+    kill -KILL "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+    pid=''
+}
+trap 'stop_hyprland; rm -rf "$state"; exit 0' TERM INT HUP
+
+# The greeter user has no home folder: give caches a place to go.
+HOME=$state XDG_CONFIG_HOME=$state/config XDG_CACHE_HOME=$state/cache \
+XDG_DATA_HOME=$state/data XDG_STATE_HOME=$state/state \
+XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24 \
+VEONAR_GREETER_STATE=$state VEONAR_GREETER_DIR=$dir VEONAR_GREETER_CMD=$(realpath "$0") \
+    Hyprland --config "$dir/hyprland.lua" >"$state/log" 2>&1 &
+pid=$!
+
+reason=''
+started=$SECONDS
+while [[ ! -e $state/closed ]]; do
+    if ! kill -0 "$pid" 2>/dev/null; then
+        reason='Hyprland stopped'; break
+    elif [[ ! -e $state/ready ]] && (( SECONDS - started >= timeout )); then
+        reason="nothing on screen after $timeout seconds"; break
+    fi
+    sleep 0.1
+done
+stop_hyprland
+
+if [[ -e $state/done ]]; then
+    rm -rf "$state"
+    exit 0    # greetd starts the session now
+fi
+{ echo "falling back to tuigreet: ${reason:-the login screen crashed}"; tail -n 60 "$state/log"; } \
+    | logger -t veonar-greeter
+rm -rf "$state"
+fallback

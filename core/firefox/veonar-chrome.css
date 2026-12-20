@@ -1,0 +1,92 @@
+/* Veonar's Gruvbox colors for Firefox's own window: toolbar, tabs, sidebar, menus.
+ *
+ * Used by every profile with "look": "veonar" (veonar-firefox writes a userChrome.css that
+ * imports this file). Only colors, and only through Firefox's own variables: the layout stays
+ * Firefox's, and a variable that Mozilla renames falls back to Firefox's dark color.
+ * Same values as theme/gtk/gruvbox.css. Firefox reads this at startup.
+ * Checked with Firefox 162.
+ */
+
+:root {
+  color-scheme: dark !important;
+
+  --background-color-canvas: #282828 !important;
+  --background-color-box: #32302f !important;
+  --text-color: #d5c4a1 !important;
+  --text-color-deemphasized: #a89984 !important;
+  --text-color-error: #ea6962 !important;
+  --border-color: #504945 !important;
+  --border-color-deemphasized: #504945 !important;
+  --border-color-interactive: #7c6f64 !important;
+  --icon-color: #d5c4a1 !important;
+  --icon-color-critical: #ea6962 !important;
+  --icon-color-success: #8ec07c !important;
+  --icon-color-warning: #d8a657 !important;
+
+  --color-accent-primary: #b8bb26 !important;
+  --color-accent-primary-hover: #a9b665 !important;
+  --color-accent-primary-active: #a9b665 !important;
+  --color-accent-primary-selected: #b8bb26 !important;
+  --color-accent-attention: #b8bb26 !important;
+  --text-color-accent-primary-selected: #282828 !important;
+  --focus-outline-color: #b8bb26 !important;
+  --link-color: #b8bb26 !important;
+  --link-color-hover: #a9b665 !important;
+  --link-color-active: #a9b665 !important;
+  --link-color-visited: #d3869b !important;
+
+  --button-background-color-primary: #b8bb26 !important;
+  --button-background-color-primary-hover: #a9b665 !important;
+  --button-background-color-primary-active: #a9b665 !important;
+  --button-text-color: #d5c4a1 !important;
+  --button-text-color-primary: #282828 !important;
+  --button-text-color-primary-hover: #282828 !important;
+  --button-text-color-primary-active: #282828 !important;
+  --input-background-color: #3c3836 !important;
+  --input-text-color: #d5c4a1 !important;
+
+  /* window, tabs */
+  --toolbox-background-color: #282828 !important;
+  --toolbox-background-color-inactive: #282828 !important;
+  --toolbox-text-color: #d5c4a1 !important;
+  --toolbox-text-color-inactive: #a89984 !important;
+  --toolbar-background-color: #282828 !important;
+  --toolbar-text-color: #d5c4a1 !important;
+  --toolbar-color-scheme: dark !important;
+  --tab-background-color-hover: #3c3836 !important;
+  --tab-background-color-selected: #504945 !important;
+  --tab-text-color-selected: #ebdbb2 !important;
+  --chrome-content-separator-color: #3c3836 !important;
+  --tabpanel-background-color: #282828 !important;
+
+  /* toolbar buttons */
+  --toolbarbutton-icon-fill: #d5c4a1 !important;
+  --toolbarbutton-icon-fill-attention: #b8bb26 !important;
+  --toolbarbutton-background-color-hover: #3c3836 !important;
+  --toolbarbutton-background-color-active: #504945 !important;
+
+  /* address bar */
+  --toolbar-field-background-color: #32302f !important;
+  --toolbar-field-background-color-focus: #32302f !important;
+  --toolbar-field-text-color: #d5c4a1 !important;
+  --toolbar-field-text-color-focus: #ebdbb2 !important;
+  --toolbar-field-border-color: transparent !important;
+  --toolbar-field-border-color-focus: #b8bb26 !important;
+  --urlbarview-background-color-hover: #3c3836 !important;
+  --urlbarview-background-color-selected: #504945 !important;
+  --urlbarview-text-color-selected: #ebdbb2 !important;
+  --urlbarview-separator-color: #504945 !important;
+
+  /* sidebar */
+  --sidebar-background-color: #282828 !important;
+  --sidebar-text-color: #d5c4a1 !important;
+  --sidebar-border-color: #3c3836 !important;
+}
+
+/* menus and popups set these on themselves */
+:root, panel, menupopup, tooltip {
+  --panel-background-color: #32302f !important;
+  --panel-text-color: #d5c4a1 !important;
+  --panel-border-color: #504945 !important;
+  --panel-separator-color: #504945 !important;
+}

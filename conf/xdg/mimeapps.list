@@ -1,0 +1,74 @@
+# Veonar default applications — installed to /etc/xdg/mimeapps.list.
+# System-wide defaults: anything in ~/.config/mimeapps.list overrides them per user.
+# Each value is a list: the first installed app wins.
+# PDFs open in Firefox (no separate PDF viewer in base).
+
+[Default Applications]
+# Browser: Firefox, with the default profile (core/firefox/firefox.desktop)
+x-scheme-handler/http=firefox.desktop;
+x-scheme-handler/https=firefox.desktop;
+text/html=firefox.desktop;
+application/xhtml+xml=firefox.desktop;
+application/x-extension-htm=firefox.desktop;
+application/x-extension-html=firefox.desktop;
+application/x-extension-shtml=firefox.desktop;
+application/x-extension-xhtml=firefox.desktop;
+application/x-extension-xht=firefox.desktop;
+application/pdf=firefox.desktop;
+
+# Files and folders: nemo
+inode/directory=nemo.desktop;
+
+# Images: eog
+image/png=org.gnome.eog.desktop;
+image/jpeg=org.gnome.eog.desktop;
+image/gif=org.gnome.eog.desktop;
+image/webp=org.gnome.eog.desktop;
+image/svg+xml=org.gnome.eog.desktop;
+image/bmp=org.gnome.eog.desktop;
+image/tiff=org.gnome.eog.desktop;
+image/avif=org.gnome.eog.desktop;
+image/x-icon=org.gnome.eog.desktop;
+
+# Video and audio: mpv
+video/mp4=mpv.desktop;
+video/x-matroska=mpv.desktop;
+video/webm=mpv.desktop;
+video/quicktime=mpv.desktop;
+video/x-msvideo=mpv.desktop;
+video/mpeg=mpv.desktop;
+video/ogg=mpv.desktop;
+audio/mpeg=mpv.desktop;
+audio/flac=mpv.desktop;
+audio/ogg=mpv.desktop;
+audio/opus=mpv.desktop;
+audio/x-wav=mpv.desktop;
+audio/wav=mpv.desktop;
+audio/mp4=mpv.desktop;
+audio/aac=mpv.desktop;
+audio/x-m4a=mpv.desktop;
+
+# Text: GNOME Text Editor
+text/plain=org.gnome.TextEditor.desktop;
+text/markdown=org.gnome.TextEditor.desktop;
+text/x-log=org.gnome.TextEditor.desktop;
+application/json=org.gnome.TextEditor.desktop;
+application/x-shellscript=org.gnome.TextEditor.desktop;
+application/toml=org.gnome.TextEditor.desktop;
+application/x-yaml=org.gnome.TextEditor.desktop;
+
+# Archives: File Roller
+application/zip=org.gnome.FileRoller.desktop;
+application/x-tar=org.gnome.FileRoller.desktop;
+application/x-compressed-tar=org.gnome.FileRoller.desktop;
+application/x-xz-compressed-tar=org.gnome.FileRoller.desktop;
+application/zstd=org.gnome.FileRoller.desktop;
+application/x-zstd-compressed-tar=org.gnome.FileRoller.desktop;
+application/x-7z-compressed=org.gnome.FileRoller.desktop;
+application/vnd.rar=org.gnome.FileRoller.desktop;
+application/gzip=org.gnome.FileRoller.desktop;
+
+# Mail: Thunderbird (optional group 'mail'; ignored when not installed)
+x-scheme-handler/mailto=org.mozilla.Thunderbird.desktop;
+message/rfc822=org.mozilla.Thunderbird.desktop;
+x-scheme-handler/mid=org.mozilla.Thunderbird.desktop;
