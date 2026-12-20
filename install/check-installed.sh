@@ -32,7 +32,9 @@ try "GRUB starts the kernel" sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlin
 try "the startup image can open snapshots" bash -c 'set -o pipefail; sudo lsinitcpio -l /boot/initramfs-linux.img | grep -x hooks/grub-btrfs-overlayfs'
 if on_btrfs /; then
     try "snapshots of /" bash -c '[[ -f /etc/snapper/configs/root ]] && findmnt /.snapshots'
-    try "GRUB lists snapshots" sudo grep -q submenu /boot/grub/grub-btrfs.cfg
+    if sudo snapper -c root --csvout list --columns number 2>/dev/null | grep -q '^[1-9]'; then
+        try "GRUB lists snapshots" sudo grep -q submenu /boot/grub/grub-btrfs.cfg
+    else note "no snapshots yet: the first one comes with the next pacman run"; fi
 else note "/ isn't btrfs: no snapshots"; fi
 if on_btrfs /home; then try "snapshots of /home" bash -c '[[ -f /etc/snapper/configs/home ]] && findmnt /home/.snapshots'; else note "/home isn't a btrfs subvolume: no snapshots"; fi
 

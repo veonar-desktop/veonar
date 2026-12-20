@@ -42,11 +42,12 @@ die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 ALL_PARTS=(pacman snapshots login firewall startup home code)
-dry_run=0 yes=0 testing='' parts=() add=0 groups=()
+dry_run=0 yes=0 testing='' parts=() add=0 choices=0 groups=()
 while (( $# )); do
     case $1 in
         --dry-run) dry_run=1 ;;
         --yes)     yes=1 ;;
+        --choices) choices=1 add=1 ;;    # for install.sh, see choose_packages
         --testing)
             testing=${2:-}
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
@@ -614,6 +615,43 @@ missing_packages() {
 # True if FILE is the list of a group; packages/ also has others.
 is_group() { [[ -f $1 ]] && head -n 1 -- "$1" | grep -qE '^# (Default|Optional): '; }
 
+# choose_packages GROUP... — some packages need "one of these", and then pacman asks, with up to
+# 128 answers. Prints the ones Veonar suggests, unless one is installed already.
+# The group "desktop" is the package veonar.
+choose_packages() {
+    local all=" $* " vendors name driver
+    has_one() { pacman -T "$1" >/dev/null 2>&1; }
+
+    # Text recognition: English. The first answer would be Afrikaans
+    if [[ $all == *' desktop '* ]] && ! has_one tessdata; then echo tesseract-data-eng; fi
+    # Apps made for the sound server JACK: let them use PipeWire, like everything else
+    if [[ $all =~ ' '(apps|terminal|creative|virtualization)' ' ]] && ! has_one jack; then echo pipewire-jack; fi
+    if [[ $all == *' creative '* ]] && ! has_one qt6-multimedia-backend; then echo qt6-multimedia-ffmpeg; fi
+
+    # Steam: the Vulkan driver of every graphics card. Nvidia's own comes with its group
+    if [[ $all == *' gaming '* ]]; then
+        vendors=$(cat /sys/class/drm/card*/device/vendor 2>/dev/null | sort -u) || true
+        for name in $vendors; do
+            case $name in
+                0x1002) driver=vulkan-radeon ;;
+                0x8086) driver=vulkan-intel ;;
+                0x1af4) driver=vulkan-virtio ;;    # virtual machine
+                0x10de)
+                    if [[ $all == *' nvidia '* ]]; then continue; fi
+                    if pacman -Q nvidia-utils >/dev/null 2>&1; then
+                        if ! has_one lib32-nvidia-utils; then echo lib32-nvidia-utils; fi
+                        continue
+                    fi
+                    driver=vulkan-nouveau ;;
+                *) continue ;;
+            esac
+            for name in "$driver" "lib32-$driver"; do
+                if ! has_one "$name"; then echo "$name"; fi
+            done
+        done
+    fi
+}
+
 list_groups() {
     local kind file name state missing total
     for kind in Default Optional; do
@@ -773,6 +811,7 @@ add_group() {
             elif [[ ! -e /var/lib/pacman/sync/multilib.db ]]; then how=-Syu
             fi
         fi
+        mapfile -t -O "${#missing[@]}" missing < <(choose_packages "$group")
         info "not installed yet: ${missing[*]}"
         if [[ $how == -Syu ]]; then info "pacman upgrades the system too, because [multilib] is new"; fi
         confirm "Install them?" || return 0
@@ -785,6 +824,7 @@ add_group() {
     if declare -F "setup_group_$group" >/dev/null; then "setup_group_$group"; fi
 }
 
+if (( choices )); then choose_packages "${groups[@]}"; exit 0; fi
 if (( add )); then
     [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
     if (( ! ${#groups[@]} )); then list_groups; exit 0; fi
@@ -794,7 +834,11 @@ if (( add )); then
             die "no such group: $group. The list: veonar-setup add"
         fi
     done
-    for group in "${groups[@]}"; do add_group "$group"; done
+    # First the driver: Steam needs it
+    if [[ " ${groups[*]} " == *' nvidia '* ]]; then add_group nvidia; fi
+    for group in "${groups[@]}"; do
+        if [[ $group != nvidia ]]; then add_group "$group"; fi
+    done
     exit 0
 fi
 

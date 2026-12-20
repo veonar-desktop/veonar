@@ -20,7 +20,7 @@ select_groups() {
             # Already there, for example from an earlier run
             mapfile -t names < <(read_list "$VEONAR_DIR/packages/$group.txt" official)
             if pacman -T "${names[@]}" >/dev/null 2>&1; then default=y; fi
-            confirm "Install optional group '$group'? ($(head -1 "$VEONAR_DIR/packages/$group.txt" | sed 's/^# //'))" "$default" \
+            confirm "Install optional group '$group'? ($(sed -n '1s/^# Optional: //p' "$VEONAR_DIR/packages/$group.txt"))" "$default" \
                 && SELECTED_GROUPS+=("$group")
         done
     fi
@@ -161,6 +161,9 @@ step_packages() {
         die "Veonar's packages come from its own repository. Run this again and say yes to it"
     fi
     official+=(veonar)    # the desktop, with everything in desktop.txt
+    # Where pacman would ask which one of several to take
+    mapfile -t -O "${#official[@]}" official \
+        < <("$VEONAR_DIR/bin/veonar-setup" --choices desktop "${DEFAULT_GROUPS[@]}" "${SELECTED_GROUPS[@]}")
     if [[ " ${SELECTED_GROUPS[*]} " == *' nvidia '* ]] || pacman -Q nvidia-utils >/dev/null 2>&1; then
         official+=(veonar-nvidia)
     fi

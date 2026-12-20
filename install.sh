@@ -63,6 +63,19 @@ step_home() {
     veonar_setup home
 }
 
+# A first snapshot, to come back to. The next ones are made whenever pacman runs.
+first_snapshot() {
+    if (( DRY_RUN )) || [[ ! -f /etc/snapper/configs/root ]]; then return 0; fi
+    if sudo snapper -c root --csvout list --columns number | grep -q '^[1-9]'; then return 0; fi
+    step "First snapshot"
+    if sudo snapper -c root create --cleanup-algorithm number --userdata important=yes \
+        --description "Veonar installed"; then
+        ok "made. GRUB lists it under its snapshots"
+    else
+        warn "no snapshot made. The next one comes with the next pacman run"
+    fi
+}
+
 # ---- main --------------------------------------------------------------------
 if (( DRY_RUN )); then warn "dry-run: nothing will be changed"; fi
 IFS=, read -r -a only <<< "$ONLY_STEPS"
@@ -86,6 +99,8 @@ if (( PERSONAL )); then
     if (( ASSUME_YES )); then own+=(--yes); fi
     "$VEONAR_DIR/bin/veonar-personal" "${own[@]}"
 fi
+
+if [[ -z $ONLY_STEPS ]]; then first_snapshot; fi
 
 # Put there by veonar-install (iso/live/first-login.sh): no longer needed after a full run.
 first_login=/etc/profile.d/veonar-first-login.sh

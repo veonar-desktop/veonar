@@ -2,9 +2,7 @@
 # One package per line. '#' starts a comment. '# AUR' marks AUR packages.
 
 # --- games ---
-# steam needs the 32-bit Vulkan driver of your graphics card. Nvidia's comes with group
-# nvidia; otherwise pacman asks: lib32-vulkan-radeon for AMD,
-# lib32-vulkan-intel for Intel.
+# steam needs the Vulkan driver of your graphics card, also in 32-bit: veonar-setup picks it.
 steam
 protontricks
 

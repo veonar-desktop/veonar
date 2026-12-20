@@ -39,6 +39,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 ## Then: installer and ISO
 
 - [ ] One-step installer in the terminal, built on `archinstall`: no second step after the first start
+- [ ] Ask everything at the start, on one page. Today `install.sh` asks about 20 questions, spread over the whole installation
 - [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
 - [ ] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
 - [ ] ISO built automatically every month, with checksum and signature
