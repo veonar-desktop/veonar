@@ -1,8 +1,28 @@
 # Try Veonar in a virtual machine
 
-This installs plain Arch first and then Veonar on top, as on a real computer. It needs `qemu-full` and `edk2-ovmf` (`veonar-setup add virtualization`), about 40 GB of space and an hour or so.
+There are two ways to install, and both are worth testing: from Veonar's live ISO, and with `install.sh` on plain Arch. Both need `qemu-full` and `edk2-ovmf` (`veonar-setup add virtualization`), about 60 GB of space and an hour or so. The checks at the end are the same.
 
-## 1. Arch's ISO
+## From Veonar's live ISO
+
+Build the ISO ([iso/README.md](../iso/README.md)), then start it with an empty test disk:
+
+```bash
+iso/run-vm.sh --disk
+```
+
+In the live session, start **Install Veonar** from the launcher. Choose the disk (`/dev/vda`), an account, and tick `containers`; leave the rest or change it. After the summary and the countdown it installs everything. At the end, answer `n` to restarting, close the window, and shut the machine down. Then start the installed system:
+
+```bash
+iso/run-vm.sh --installed
+```
+
+The login screen should come up without anything asked. Go on with [What to check](#what-to-check).
+
+## On plain Arch, with install.sh
+
+This installs plain Arch first and then Veonar on top, as on a real computer with Arch already on it.
+
+### 1. Arch's ISO
 
 ```bash
 cd ~/veonar
@@ -18,7 +38,7 @@ iso/run-vm.sh --arch
 
 It gets all keyboard shortcuts while the mouse is over it.
 
-## 2. archinstall
+### 2. archinstall
 
 Run `archinstall`. The same answers fit a real computer:
 
@@ -42,7 +62,7 @@ iso/run-vm.sh --arch-installed
 
 `iso/run-vm.sh --arch-reset` goes back to it.
 
-## 3. Veonar
+### 3. Veonar
 
 Log in, and install as in the [README](../README.md#install). `script` also writes down what happens:
 
@@ -53,7 +73,7 @@ script -c 'bash install.sh' ~/install.log
 
 Tick `containers` in the list, and take the suggested answers. Then run `veonar-setup install` a second time: nothing should be left to do. Restart with `reboot`.
 
-## 4. What to check
+## What to check
 
 In a terminal on the new desktop:
 
@@ -67,10 +87,9 @@ By hand:
 - `Super` + `Enter`, `Super` + `D`, `Super` + `/`, `Super` + `P` and `Ctrl` + `Alt` + `L` work
 - Firefox, the file manager, Neovim and VS Code open, and have Veonar's colors
 - Neovim gets its plugins at the first start, without errors
-- `nerdctl run --rm hello-world` works, if you chose `containers`
+- `nerdctl run --rm hello-world` works, if you chose `containers`. After the ISO, `systemctl --user status containerd` shows it running from the first login on
 - GRUB has a submenu with snapshots, and one of them starts
 - Going back works: [snapshots.md](snapshots.md)
-- Without the repository everything still works: `mv ~/veonar ~/veonar-away`, then restart
 
 Not a fault in a virtual machine: the bar may show no temperature, because there is no sensor.
 

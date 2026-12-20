@@ -16,9 +16,10 @@ Nvidia-specific files live in `nvidia/`, package `veonar-nvidia` (e.g. `nvidia/m
 | `default/grub.d/veonar.cfg` | `GRUB_THEME` (poly-dark) | Read after `/etc/default/grub`, so kernel options there stay. Theme files: `theme/grub/poly-dark/` |
 | `veonar/greetd.toml` | Starts Veonar's login screen (`bin/veonar-greeter`, `core/greeter/`) | Used instead of `/etc/greetd/config.toml`. Falls back to tuigreet; the file says how to switch back for good |
 | `systemd/system/greetd.service.d/veonar.conf` | Starts greetd with `/etc/veonar/greetd.toml`; plain text login on the first screen if it can't start | |
+| `systemd/user/veonar-first-login.service` | A service of every account: finishes what the ISO's installer left for the first login (`veonar-setup first-login`), such as containers without root | Runs once, only when `~/.config/veonar/first-login` exists. Installed to `/usr/lib/systemd/user/`; not in the live system |
 
 Not tracked on purpose:
-- `locale.gen`, `locale.conf`, `vconsole.conf` — installer choices, not fixed files
+- `locale.gen`, `locale.conf`, `vconsole.conf`, `X11/xorg.conf.d/00-keyboard.conf` — installer choices, not fixed files (`veonar-setup` writes the keyboard ones)
 - `/etc/zsh/zshrc` — Veonar ships user defaults via `/etc/skel` instead
 - `default/ufw` (`IPV6=no`), `ufw/user.rules` — depends on your network
 - fstab, passwd, group, hosts, resolv.conf, … — machine-specific

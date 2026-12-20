@@ -8,7 +8,7 @@ Veonar turns an Arch Linux system into a complete desktop: Hyprland for the wind
 
 The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 
-**Status:** version 1 works. It installs from its own package repository and runs daily on a desktop (Nvidia) and a laptop (integrated graphics). Packages and a public ISO are still to come, see [Where it's going](#where-its-going) and the [roadmap](ROADMAP.md).
+**Status:** version 1 works and runs daily on a desktop (Nvidia) and a laptop (integrated graphics). It comes as signed packages from its own repository, and the live ISO installs it in one step. There is no ISO to download yet, and Veonar hasn't been announced: see [Where it's going](#where-its-going).
 
 ## What you get
 
@@ -23,9 +23,21 @@ The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 
 ## Install
 
-### On an Arch system
+### From the live ISO
 
-You need a fresh Arch install with a normal user that has `sudo`, and an internet connection. Veonar is tested with UEFI, **btrfs with subvolumes** and **GRUB**; without btrfs there are no snapshots. The [`archinstall` answers](docs/vm-test.md#archinstall) that fit are in the docs.
+The live ISO boots straight into Veonar, so you can try it without changing your computer. **Install Veonar** in the launcher installs it, in one step:
+
+1. One menu asks everything: the disk, keyboard (and whether to swap Caps Lock and Escape), language, timezone, computer name, your account and the optional groups.
+2. After a summary, the disk is erased and Arch and Veonar are installed together. Saved Wi-Fi connections come along.
+3. Restart. The login screen comes up and nothing more is asked.
+
+Veonar takes the whole disk, always in the same way: made for UEFI, btrfs with subvolumes and snapshots, GRUB, swap in zram, no encryption. Anything else is for later, with `veonar-setup`.
+
+There is no download yet. You can build the ISO yourself in a container: [iso/README.md](iso/README.md). Nvidia cards run on the open-source driver in the live session; Nvidia's own driver is installed when the `nvidia` group is ticked.
+
+### On an existing Arch system
+
+You need Arch with a normal user that has `sudo`, and an internet connection. Veonar is tested with UEFI, **btrfs with subvolumes** and **GRUB**; without btrfs there are no snapshots. The [`archinstall` answers](docs/vm-test.md#2-archinstall) that fit are in the docs.
 
 As your normal user:
 
@@ -33,9 +45,9 @@ As your normal user:
 curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh | bash
 ```
 
-It adds Veonar's package repository and its key to pacman, then `veonar-setup install` does the rest. It shows a list of the optional groups to tick, installs everything at once and sets it up, asking before each change. Then restart. From then on, Veonar is updated together with the system.
+It adds Veonar's package repository and its key to pacman, then `veonar-setup install` shows the optional groups to tick, installs everything at once and sets it up, asking before each change. Then restart.
 
-To read the script before running it, [open it](install.sh), or download it first:
+To read the script first, [open it](install.sh), or download it:
 
 ```bash
 curl -fsSLO https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh
@@ -43,9 +55,11 @@ less install.sh
 bash install.sh
 ```
 
-The same in three steps by hand: trust the key from [keys/](keys/README.md), add the repository from [conf/pacman.d/veonar.conf](conf/pacman.d/veonar.conf), then `sudo pacman -S veonar-keyring veonar-conf` and `veonar-setup install`.
+By hand, it's three steps: trust the key from [keys/](keys/README.md), add the repository from [conf/pacman.d/veonar.conf](conf/pacman.d/veonar.conf), then `sudo pacman -S veonar-keyring veonar-conf` and `veonar-setup install`. It's safe to run again; files it replaces are kept with the ending `.veonar-bak`.
 
-It's safe to run again. Files it replaces are kept with the ending `.veonar-bak`. The groups can be named instead of ticked: `veonar-setup install --with nvidia,containers`.
+### Groups
+
+Both ways install the same groups. Always: the basic system tools, the apps, terminal tools, development tools, GRUB with snapshots, and the firewall. You can remove any of their packages. These are optional:
 
 | Group | |
 |---|---|
@@ -59,19 +73,11 @@ It's safe to run again. Files it replaces are kept with the ending `.veonar-bak`
 | `tailscale` | Tailscale VPN |
 | `fonts` | All Nerd Fonts, about 8 GB |
 
-The basic system tools, apps, terminal tools, development tools, GRUB with snapshots, and the firewall are always installed. They are groups too, and you can remove any of their packages.
-
-You can also add a group later, with `veonar-setup add containers`; without a name it lists them. `veonar-setup --help` lists everything it can do. `veonar-personal` adds your own packages and links, from a folder or git repository of your own: [docs/personal.md](docs/personal.md), with [an example](https://git.flouda.net/veonar/veonar-personal).
-
-### From the live ISO
-
-The live ISO boots straight into Veonar, so you can try it without changing your computer. **Install Veonar** in the launcher then installs it: you pick the disk, user and password, and the rest is filled in. Veonar's packages are installed right away. After the reboot, log in, and the few questions that are left come by themselves.
-
-There is no download yet. You can build the ISO yourself in a container: [iso/README.md](iso/README.md). Nvidia cards run on the open-source driver there; Nvidia's own driver can be added when installing.
+Add one later with `veonar-setup add containers`; without a name it lists them. `veonar-setup --help` lists everything it can do. `veonar-personal` adds your own packages and links, from a folder or git repository of your own: [docs/personal.md](docs/personal.md), with [an example](https://git.flouda.net/veonar/veonar-personal).
 
 ## First steps
 
-**Caps Lock and Escape are swapped**, unless you said no when the installer asked. The keyboard layout is the one you chose when installing Arch. Both can be changed, see [below](#make-it-yours).
+**Caps Lock and Escape are swapped**, unless you said no when installing. The keyboard layout is the one you chose then. Both can be changed, see [below](#make-it-yours).
 
 | Keys | |
 |---|---|
@@ -128,6 +134,24 @@ cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
 
 **Wallpaper:** put an image (or a link to one) at `~/.config/veonar/wallpaper`.
 
+## Updates and packages
+
+Veonar is a set of packages, updated by `pacman` together with the rest of the system: `Ctrl` + `Alt` + `U`, or `sudo pacman -Syu`. Every `pacman` run takes a snapshot before and after, so a bad update can be undone from GRUB ([snapshots](docs/snapshots.md)).
+
+| Package | Contents |
+|---|---|
+| `veonar` | Pulls in what the desktop can't do without. The apps come as groups, and can be removed |
+| `veonar-core` | Hyprland, shell, login screen, session |
+| `veonar-dotfiles` | zsh, kitty, tmux, Neovim |
+| `veonar-artwork` | Wallpaper, logo, cursor |
+| `veonar-theme` | Colors, GTK, Qt, icons, GRUB theme |
+| `veonar-conf` | System files in `/etc`, and `veonar-setup` |
+| `veonar-boot` | GRUB, and starting into snapshots |
+| `veonar-nvidia` | Nvidia driver and settings |
+| `veonar-keyring` | The key Veonar's packages are signed with |
+
+None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config/veonar/`. Packages are built and signed automatically, and first go to `veonar-testing` before they reach everyone.
+
 ## What's in this repository
 
 | Folder | |
@@ -164,28 +188,13 @@ cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
 
 ## Where it's going
 
-Everything in this section is planned, not finished.
+Still to come:
 
-Veonar already comes as packages from its own repository and is updated by `pacman`. Installing needs one line, see [Install](#install). The goal is to install Veonar like any other Arch software:
+- A live ISO to download, built automatically, with checksum and signature
+- A settings window, for what now needs a file or a command
+- Documentation and downloads on veonar.io
 
-```bash
-pacman -S veonar
-```
-
-These are the packages. None of them needs an AUR helper:
-
-| Package | Contents |
-|---|---|
-| `veonar` | Pulls in what the desktop can't do without. The apps come as groups, and can be removed |
-| `veonar-core` | Hyprland, shell, login screen, session |
-| `veonar-dotfiles` | zsh, kitty, tmux, Neovim |
-| `veonar-artwork` | Wallpaper, logo, cursor |
-| `veonar-theme` | Colors, GTK, Qt, icons, GRUB theme |
-| `veonar-conf` | System files in `/etc`, and `veonar-setup` |
-| `veonar-boot` | GRUB, and starting into snapshots |
-| `veonar-nvidia` | Nvidia driver and settings |
-
-The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config`. The live ISO installs the same packages. Packages and ISOs will be built and signed automatically, with downloads and documentation on veonar.io.
+The full list, with what's done, is in the [roadmap](ROADMAP.md).
 
 ## License
 
