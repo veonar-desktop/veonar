@@ -5,7 +5,7 @@
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-dotfiles
-pkgver=2
+pkgver=3
 pkgrel=1
 pkgdesc="zsh, kitty, tmux and Neovim settings of the Veonar desktop"
 arch=('any')
@@ -31,7 +31,7 @@ optdepends=('zsh: the shell'
             'neovim: the editor'
             'git: gets the plugins of Neovim'
             'tree-sitter-cli: syntax parsers for Neovim'
-            'code: editor, with settings for new users'
+            'code: editor, with settings for new users (extensions: veonar-setup code)'
             'nerdctl: containers, with settings for new users'
             'qt5ct: the look for Qt 5 apps'
             'qt6ct: the look for Qt 6 apps')
@@ -77,6 +77,9 @@ package() {
     while IFS= read -r -d '' f; do
         install -Dm644 "dotfiles/nvim/$f" "$share/nvim/$f"
     done < <(find dotfiles/nvim -name '*.lua' -printf '%P\0')
+
+    # For: veonar-setup code
+    install -Dm644 -t "$share/code" dotfiles/code/extensions-{base,dev}.txt
 
     for f in "${_starters[@]}"; do
         install -Dm644 "skel/$f" "$skel/$f"

@@ -16,39 +16,13 @@ link_editor() {
     fi
 }
 
-# VS Code (Code-OSS, Open VSX) extensions from dotfiles/code/extensions-*.txt.
-# base + dev whenever `code` is installed (it comes with the dev group).
-install_code_extensions() {
-    if ! command -v code >/dev/null; then
-        info "VS Code not installed — skipping extensions"
-        return
-    fi
-    local lists=("$VEONAR_DIR"/dotfiles/code/extensions-{base,dev}.txt) have=() want=() l ext
-    mapfile -t have < <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
-    for l in "${lists[@]}"; do
-        while IFS= read -r ext; do
-            ext=${ext%%#*}; ext=${ext//[[:space:]]/}
-            [[ -n $ext ]] && want+=("$ext")
-        done < "$l"
-    done
-    local missing=0
-    for ext in "${want[@]}"; do
-        if printf '%s\n' "${have[@]}" | grep -qx "${ext,,}"; then
-            continue
-        fi
-        missing=1
-        run code --install-extension "$ext"
-    done
-    (( missing )) || ok "VS Code extensions installed (${#want[@]})"
-}
-
 step_extras() {
     step "Extras"
 
     link_editor vi
     link_editor vim
 
-    install_code_extensions
+    veonar_setup code
 
     # Marker the bar watches for finished upgrades (bin/veonar-upgrade writes it).
     local marker=$HOME/.cache/veonar/upgraded

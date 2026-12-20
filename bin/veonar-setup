@@ -14,6 +14,7 @@
 #   firewall    turn ufw on
 #   startup     a classic startup image, which GRUB's snapshot entries need
 #   home        your own settings files, and the tested versions of Neovim's plugins
+#   code        extensions for VS Code
 
 set -euo pipefail
 
@@ -37,9 +38,9 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-ALL_PARTS=(pacman snapshots login firewall startup home)
+ALL_PARTS=(pacman snapshots login firewall startup home code)
 dry_run=0 yes=0 testing='' parts=()
 while (( $# )); do
     case $1 in
@@ -50,7 +51,7 @@ while (( $# )); do
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
             shift ;;
         -h|--help) usage; exit 0 ;;
-        pacman|snapshots|login|firewall|startup|home) parts+=("$1") ;;
+        pacman|snapshots|login|firewall|startup|home|code) parts+=("$1") ;;
         *) usage >&2; die "unknown option: $1" ;;
     esac
     shift
@@ -541,6 +542,49 @@ part_home() {
     fi
 
     setup_plugins
+}
+
+# ---- VS Code ------------------------------------------------------------------------
+
+# missing_extensions FILE — the names in FILE that aren't installed. 1 if VS Code can't tell.
+missing_extensions() {
+    local have
+    have=$(code --list-extensions 2>"$tmp/code" </dev/null) || return 1
+    # grep fails if nothing is left
+    sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$1" | grep -vixF -f <(sed '/^$/d' <<< "$have") || true
+}
+
+part_code() {
+    step "VS Code"
+    local lists=/usr/share/veonar/code list title names missing ext options
+    if ! command -v code >/dev/null; then info "VS Code isn't installed"; return; fi
+    if [[ ! -d $lists ]]; then info "the lists come with a newer veonar-dotfiles"; return; fi
+
+    for list in base dev; do
+        title="extensions for everyone"
+        if [[ $list == dev ]]; then title="extensions for Python, notebooks and containers"; fi
+        if ! names=$(missing_extensions "$lists/extensions-$list.txt"); then
+            warn "VS Code can't list its extensions: $(tail -n 1 "$tmp/code")"
+            return
+        fi
+        if [[ -z $names ]]; then ok "$title: installed"; continue; fi
+        mapfile -t missing <<< "$names"
+        info "$title, not installed yet:"
+        printf '       %s\n' "${missing[@]}"
+        confirm "Install these ${#missing[@]}?" || continue
+
+        options=()
+        for ext in "${missing[@]}"; do options+=(--install-extension "$ext"); done
+        # One failure makes the whole command fail: look at what is there afterwards.
+        code "${options[@]}" > "$tmp/install" 2>&1 </dev/null || true
+        if ! names=$(missing_extensions "$lists/extensions-$list.txt") || [[ -n $names ]]; then
+            warn "not installed: ${names//$'\n'/, }"
+            tail -n 3 "$tmp/install" | sed 's/^/       /' >&2
+            warn "is there a connection? Try again with: veonar-setup code"
+        else
+            ok "$title: installed"
+        fi
+    done
 }
 
 for part in "${parts[@]}"; do "part_$part"; done
