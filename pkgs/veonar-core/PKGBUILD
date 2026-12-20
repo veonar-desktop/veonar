@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -40,6 +40,7 @@ optdepends=('kitty: default terminal, and the window for upgrades'
             'flatpak: upgraded together with the system'
             'gnome-keyring: keeps the passwords of your apps'
             'snapper: snapshots, for veonar-rollback'
+            'git: gets the repository for veonar-dev'
             'veonar-conf: system settings, and veonar-setup'
             'veonar-nvidia: Nvidia graphics cards')
 # Settings: pacman keeps your own changes
@@ -48,8 +49,8 @@ backup=('etc/skel/.config/hypr/hyprland.lua'
 source=("veonar::git+file://$startdir/../..")
 sha256sums=('SKIP')    # git checks its own content
 
-_commands=(veonar-brightness veonar-firefox veonar-greeter veonar-rollback veonar-updates
-           veonar-upgrade veonar-vram)
+_commands=(veonar-brightness veonar-dev veonar-firefox veonar-greeter veonar-rollback
+           veonar-updates veonar-upgrade veonar-vram)
 
 # A mistake in these files could leave someone without a desktop or a login screen.
 check() {
@@ -84,7 +85,7 @@ package() {
     local share="$pkgdir/usr/share/veonar" f
 
     # Hyprland. It has no settings for the whole system, so every user has a small file that
-    # loads these. New users get it from /etc/skel.
+    # loads these. New users get it from /etc/skel, others with: veonar-setup home
     for f in config lib actions keyboard personal-example; do
         install -Dm644 -t "$share/hypr" "core/hypr/$f.lua"
     done
@@ -112,6 +113,9 @@ package() {
     # Firefox: the default profile, Veonar's look, and the launcher entry
     install -Dm644 -t "$share/firefox" core/firefox/*.{json,css}
     install -Dm644 -t "$share/xdg/applications" core/firefox/firefox.desktop
+
+    # For veonar-dev, when the repository it linked to is gone
+    install -Dm644 -t "$share" install/links.txt
 
     for f in "${_commands[@]}"; do
         install -Dm755 -t "$pkgdir/usr/bin" "bin/$f"

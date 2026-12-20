@@ -13,6 +13,7 @@
 #   login       unlock GNOME Keyring with the login password
 #   firewall    turn ufw on
 #   startup     a classic startup image, which GRUB's snapshot entries need
+#   home        the small files in your home folder that load Veonar's settings
 
 set -euo pipefail
 
@@ -36,9 +37,9 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-ALL_PARTS=(pacman snapshots login firewall startup)
+ALL_PARTS=(pacman snapshots login firewall startup home)
 dry_run=0 yes=0 testing='' parts=()
 while (( $# )); do
     case $1 in
@@ -49,7 +50,7 @@ while (( $# )); do
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
             shift ;;
         -h|--help) usage; exit 0 ;;
-        pacman|snapshots|login|firewall|startup) parts+=("$1") ;;
+        pacman|snapshots|login|firewall|startup|home) parts+=("$1") ;;
         *) usage >&2; die "unknown option: $1" ;;
     esac
     shift
@@ -417,6 +418,86 @@ part_startup() {
     sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg \
         || die "GRUB has no entry for the kernel — do NOT restart until this is fixed"
     ok "GRUB starts the classic image now"
+}
+
+# ---- home folder --------------------------------------------------------------------
+# New accounts get these files from /etc/skel; this is for accounts that exist already. Package
+# updates never touch a home folder.
+
+# The starter files of Veonar's installed packages.
+starter_files() {
+    local list
+    list=$(pacman -Qlq veonar-core veonar-dotfiles 2>/dev/null) || true    # fails if one is missing
+    grep -E '^/etc/skel/.*[^/]$' <<< "$list" || true
+}
+
+# True if every line of STARTER that isn't a comment is in FILE: then FILE loads Veonar's
+# settings, and whatever else is in it is the user's.
+loads_defaults() {
+    local starter=$1 file=$2 line
+    while IFS= read -r line; do
+        [[ -n ${line//[[:space:]]/} && ! $line =~ ^[[:space:]]*(#|--|/\*) ]] || continue
+        grep -qxF -- "$line" "$file" || return 1
+    done < "$starter"
+}
+
+# dead_link FILE — prints the link to nowhere that is in the way of FILE, if there is one.
+dead_link() {
+    local path=$1
+    while [[ $path != "$HOME" && $path != / ]]; do
+        if [[ -L $path && ! -e $path ]]; then printf '%s\n' "$path"; return; fi
+        path=${path%/*}
+    done
+}
+
+# move_aside FILE — keep it as FILE.veonar-bak, or with the time added if that is taken.
+move_aside() {
+    local to=$1.veonar-bak
+    if [[ -e $to || -L $to ]]; then to=$to.$(date +%Y%m%d-%H%M%S); fi
+    mv -nT -- "$1" "$to" || die "could not move $1"
+    if [[ -e $1 || -L $1 ]]; then die "could not move $1"; fi
+    info "kept the old one: $to"
+}
+
+setup_starter() {
+    local starter=$1 file=$HOME/${1#/etc/skel/} old='' question
+    local name="~/${1#/etc/skel/}"
+    [[ -f $starter ]] || return 0    # removed from /etc/skel on purpose
+
+    if [[ -e $file ]]; then
+        # Also if a folder on the way is a link, as with veonar-dev: never write through it.
+        if [[ $(realpath -- "$file") != "$(realpath -- "$HOME")/${1#/etc/skel/}" ]]; then
+            ok "$name is a link of yours"
+            return
+        fi
+        if loads_defaults "$starter" "$file"; then ok "$name loads Veonar's settings"; return; fi
+        old=$file
+        question="Use Veonar's settings? Your file is kept as ${file##*/}.veonar-bak"
+        info "$name is your own, and doesn't load Veonar's settings. This would:"
+    else
+        old=$(dead_link "$file")
+        question="Create it?"
+        info "$name is missing${old:+ (${old/#"$HOME"/\~} is a link to nowhere)}. It loads Veonar's settings:"
+    fi
+    sed 's/^/       /' "$starter"
+    confirm "$question" || return 0
+    if [[ -n $old ]]; then move_aside "$old"; fi
+    install -D -m 644 -- "$starter" "$file" || die "could not write $file"
+    ok "$name loads Veonar's settings now"
+}
+
+part_home() {
+    step "Home folder"
+    local starters starter
+    mapfile -t starters < <(starter_files)
+    if (( ! ${#starters[@]} )); then info "veonar-core isn't installed"; return; fi
+    for starter in "${starters[@]}"; do setup_starter "$starter"; done
+
+    # The shell needs no file here. An own copy would hide every update of it.
+    local own=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell
+    if [[ -e $own/shell.qml && ! -L $own ]]; then
+        warn "$own is used instead of Veonar's shell, and gets no updates"
+    fi
 }
 
 for part in "${parts[@]}"; do "part_$part"; done

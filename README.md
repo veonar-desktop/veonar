@@ -137,7 +137,7 @@ cp ~/.config/quickshell/shell-example.json ~/.config/veonar/shell.json
 | [`iso/`](iso/README.md) | Builds the live ISO |
 | [`pkgs/`](pkgs) | Build files for the coming packages |
 | [`keys/`](keys/README.md) | The public key Veonar's packages are signed with |
-| [`docs/`](docs) | Firefox, snapshots and rollback, your own additions, testing in a virtual machine |
+| [`docs/`](docs) | Firefox, snapshots and rollback, your own additions, [working on Veonar](docs/development.md), testing in a virtual machine |
 | [`licenses/`](licenses/README.md) | What comes from other projects, and its licenses |
 
 ## Principles

@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# veonar-dev — work on Veonar itself: use the files of its repository instead of the packages.
+# Changes there show up at once. Shows what it will do and asks first.
+#
+#   veonar-dev               is it on, and from which folder
+#   veonar-dev on [FOLDER]   link your settings to the repository in FOLDER (default: the one in
+#                            use, or ~/veonar). Gets the repository first if it isn't there
+#   veonar-dev off           back to the packages. The repository stays where it is
+#   --dry-run                only show what would change
+#   --yes                    don't ask
+#
+# Only for your account. Own links, as those of `install.sh --personal`, stay as they are.
+# The login screen, the commands and the files in /etc always come from the packages.
+
+set -euo pipefail
+
+URL=https://git.flouda.net/veonar/veonar.git
+SKEL=/etc/skel
+LINKS=/usr/share/veonar/links.txt    # if the repository is gone
+KEPT=.veonar-dev-bak                 # what was there before "on"; "off" puts it back
+
+if [[ -t 1 ]]; then
+    bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+else
+    bold='' green='' yellow='' red='' reset=''
+fi
+step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
+ok()   { printf '%s  ok%s %s\n' "$green" "$reset" "$*"; }
+info() { printf '  -> %s\n' "$*"; }
+warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
+die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
+short() { printf '%s' "${1/#"$HOME"\//\~/}"; }
+
+usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+dry_run=0 yes=0 action='' folder=''
+while (( $# )); do
+    case $1 in
+        --dry-run) dry_run=1 ;;
+        --yes)     yes=1 ;;
+        -h|--help) usage; exit 0 ;;
+        on|off|status)
+            [[ -z $action ]] || die "one at a time: $action or $1"
+            action=$1 ;;
+        -*) usage >&2; die "unknown option: $1" ;;
+        *)
+            [[ $action == on && -z $folder ]] || { usage >&2; die "unknown: $1"; }
+            folder=$1 ;;
+    esac
+    shift
+done
+[[ $EUID -ne 0 ]] || die "run this as your normal user"
+
+confirm() {
+    local answer
+    if (( dry_run )); then info "would ask: $1"; return 1; fi
+    if (( yes )); then return 0; fi
+    read -r -p "  ?? $1 [Y/n] " answer
+    [[ ${answer:-y} =~ ^[Yy] ]]
+}
+
+is_repo() { [[ -f $1/install/links.txt && -d $1/core/quickshell ]]; }
+
+# read_links FILE — fills sources and targets.
+read_links() {
+    local line src target
+    sources=() targets=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        read -r src target <<< "${line%%#*}"
+        [[ -n $src ]] || continue
+        [[ $target == '~/'* ]] || die "$1: $src has no target in the home folder"
+        sources+=("$src") targets+=("$HOME/${target#\~/}")
+    done < "$1"
+    (( ${#sources[@]} )) || die "$1 is empty"
+}
+
+# repo_of SRC TARGET — prints the Veonar repository that TARGET links to. 1 if it's something
+# else. A repository that is gone counts too.
+repo_of() {
+    local to
+    [[ -L $2 ]] || return 1
+    to=$(readlink -- "$2")
+    [[ $to == /*"/$1" ]] || return 1
+    to=${to%"/$1"}
+    if is_repo "$to" || [[ ! -e $to ]]; then printf '%s\n' "$to"; else return 1; fi
+}
+
+# The repository in use. The shell's link is there whenever veonar-dev or install.sh made links;
+# the others may remain after "off".
+current_repo() {
+    local pair
+    for pair in "core/quickshell:.config/quickshell" "core/hypr:.config/hypr" "dotfiles/zsh/.zshrc:.zshrc"; do
+        if repo_of "${pair%%:*}" "$HOME/${pair#*:}"; then return; fi
+    done
+    return 1
+}
+
+# replacement SRC TARGET — true if the packages have something to use without this link.
+replacement() {
+    case $1 in
+        core/quickshell)              [[ -e /etc/xdg/quickshell/shell.qml ]] ;;
+        core/uwsm)                    [[ -e /usr/share/uwsm/env.d/50-veonar ]] ;;
+        theme/qt/VeonarGruvbox.colors) [[ -e /usr/share/color-schemes/VeonarGruvbox.colors ]] ;;
+        # qt5ct.conf in /etc/skel names the file in /usr/share itself
+        theme/qt/gruvbox.conf)        [[ -e $SKEL/.config/qt5ct/qt5ct.conf && -e $SKEL/.config/qt6ct/qt6ct.conf ]] ;;
+        *)                            [[ -e $SKEL/${2#"$HOME"/} ]] ;;
+    esac
+}
+
+restart_hint() {
+    info "press CTRL + ALT + R now: until then the lock screen and launcher keys don't work"
+    info "log out and in again for the rest"
+}
+
+# ---- on --------------------------------------------------------------------------
+turn_on() {
+    step "Use the repository"
+    local repo i src target from todo=()
+    repo=${folder:-$(current_repo || echo "$HOME/veonar")}
+    repo=$(realpath -ms -- "$repo")
+    [[ $repo != "$HOME" ]] || die "that is your home folder"
+
+    if is_repo "$repo"; then
+        ok "repository: $(short "$repo")"
+    else
+        if [[ -e $repo && ( ! -d $repo || -n $(ls -A -- "$repo") ) ]]; then
+            die "$repo exists, but isn't Veonar's repository"
+        fi
+        command -v git >/dev/null || die "this needs git: sudo pacman -S git"
+        info "from: $URL"
+        confirm "Get Veonar's repository into $(short "$repo")?" || return 0
+        git clone -- "$URL" "$repo" || die "could not get the repository, nothing changed"
+        is_repo "$repo" || die "$repo isn't complete, nothing changed"
+    fi
+
+    # First look at everything, so that a problem leaves nothing half done.
+    read_links "$repo/install/links.txt"
+    for i in "${!sources[@]}"; do
+        src=${sources[i]} target=${targets[i]}
+        [[ -e $repo/$src ]] || die "missing in the repository: $src"
+        if [[ -L $target && $(readlink -- "$target") == "$repo/$src" ]]; then continue; fi
+        if [[ $(realpath -m -- "${target%/*}")/ == "$(realpath -- "$repo")"/* ]]; then
+            die "$(short "${target%/*}") is a link into the repository itself: remove it first"
+        fi
+        if from=$(repo_of "$src" "$target"); then
+            info "$(short "$target"): links to $(short "$from") now"
+        elif [[ -L $target ]]; then
+            ok "$(short "$target") is a link of your own, it stays"
+            continue
+        elif [[ -e $target ]]; then
+            if [[ -e $target$KEPT || -L $target$KEPT ]]; then
+                die "$(short "$target$KEPT") is there already: move it away first"
+            fi
+            info "$(short "$target"): kept as ${target##*/}$KEPT, until you turn this off"
+        else
+            info "$(short "$target"): new"
+        fi
+        todo+=("$i")
+    done
+    if (( ! ${#todo[@]} )); then ok "veonar-dev is on already"; return; fi
+
+    confirm "Link these to the repository?" || return 0
+    for i in "${todo[@]}"; do
+        src=${sources[i]} target=${targets[i]}
+        mkdir -p -- "${target%/*}"
+        if [[ -L $target ]]; then
+            rm -- "$target"
+        elif [[ -e $target ]]; then
+            mv -nT -- "$target" "$target$KEPT"
+        fi
+        ln -sT -- "$repo/$src" "$target"
+    done
+    ok "veonar-dev is on: $(short "$repo")"
+    restart_hint
+}
+
+# ---- off --------------------------------------------------------------------------
+turn_off() {
+    step "Use the packages"
+    local repo list i src target new todo=() staying=()
+    if ! repo=$(current_repo); then ok "veonar-dev is off already"; return; fi
+    list=$repo/install/links.txt
+    if [[ ! -f $list ]]; then
+        list=$LINKS
+        [[ -f $list ]] || die "$repo is gone, and veonar-core isn't installed"
+    fi
+
+    read_links "$list"
+    for i in "${!sources[@]}"; do
+        src=${sources[i]} target=${targets[i]}
+        repo_of "$src" "$target" >/dev/null || continue
+        if [[ -e $target$KEPT || -L $target$KEPT ]]; then
+            info "$(short "$target"): back to what it was before"
+        elif ! replacement "$src" "$target"; then
+            staying+=("$(short "$target")")
+            continue
+        elif [[ -e $SKEL/${target#"$HOME"/} ]]; then
+            info "$(short "$target"): a small file that loads Veonar's settings"
+        else
+            info "$(short "$target"): not needed, the packages have it"
+        fi
+        todo+=("$i")
+    done
+    if (( ${#staying[@]} )); then
+        info "these stay linked, because no installed package has them:"
+        printf '       %s\n' "${staying[@]}"
+    fi
+    if (( ! ${#todo[@]} )); then ok "nothing to change"; return; fi
+
+    confirm "Go back to the packages?" || return 0
+    for i in "${todo[@]}"; do
+        target=${targets[i]} new=''
+        # Prepared first, so the place is empty only for a moment: Hyprland watches its files.
+        if [[ -e $target$KEPT || -L $target$KEPT ]]; then
+            new=$target$KEPT
+        elif [[ -e $SKEL/${target#"$HOME"/} ]]; then
+            new=$(mktemp -d -- "${target%/*}/.veonar-dev.XXXXXX")
+            cp -r -- "$SKEL/${target#"$HOME"/}" "$new/new"
+        fi
+        rm -- "$target"
+        if [[ $new == */.veonar-dev.* ]]; then
+            mv -nT -- "$new/new" "$target"
+            rmdir -- "$new"
+        elif [[ -n $new ]]; then
+            mv -nT -- "$new" "$target"
+        fi
+    done
+    if (( ${#staying[@]} )); then
+        ok "the packages are in use, except for the links above. Keep $(short "$repo")"
+    else
+        ok "veonar-dev is off. $(short "$repo") isn't used any more, and stays there"
+    fi
+    restart_hint
+}
+
+show_status() {
+    local repo i here=() other=()
+    if ! repo=$(current_repo); then ok "veonar-dev is off: the packages are in use"; return; fi
+    if ! is_repo "$repo"; then warn "the links go to $repo, which is gone. Turn it off, or on again"; return; fi
+    read_links "$repo/install/links.txt"
+    for i in "${!sources[@]}"; do
+        if [[ $(repo_of "${sources[i]}" "${targets[i]}") == "$repo" ]]; then
+            here+=("$(short "${targets[i]}")")
+        else
+            other+=("$(short "${targets[i]}")")
+        fi
+    done
+    if ! repo_of core/quickshell "$HOME/.config/quickshell" >/dev/null; then
+        ok "the packages are in use, but these still link to $(short "$repo"):"
+        printf '       %s\n' "${here[@]}"
+    elif (( ${#other[@]} )); then
+        ok "${#here[@]} of ${#sources[@]} links go to $(short "$repo"). Not these:"
+        printf '       %s\n' "${other[@]}"
+    else
+        ok "veonar-dev is on: $(short "$repo")"
+    fi
+}
+
+case ${action:-status} in
+    on)     turn_on ;;
+    off)    turn_off ;;
+    status) show_status ;;
+esac

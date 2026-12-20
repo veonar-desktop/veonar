@@ -48,6 +48,7 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 | `ufw/ufw.conf` | 3 | `veonar-setup firewall`: `ufw enable`, ufw's own command |
 | `mkinitcpio.d/linux.preset` | 3 | `veonar-setup startup`: a classic image instead of a unified one (UKI), which GRUB's snapshot entries need. Also switches GRUB's entries |
 | `snapper/configs/*` | 3 | `veonar-setup snapshots`: creates them with our values (/: 20 pacman snapshots; /home: 24 hourly, 7 daily, 4 weekly). Existing ones stay as they are |
+| Files in a home folder | 3 | `veonar-setup home`: the small files from `/etc/skel` that load Veonar's settings, for accounts that exist already. Your own file is kept as a backup |
 | `conf.d/snapper` | not needed | `snapper create-config` adds the names itself |
 | `snap-pac.ini` | not needed | Same as the defaults, except that their descriptions are better: they name the command and the packages |
 | `libvirt/libvirtd.conf` | not needed | libvirt ignores both settings when started through its socket, as here. Its polkit rule already lets the group `libvirt` in |
