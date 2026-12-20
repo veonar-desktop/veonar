@@ -1,0 +1,19 @@
+# The computer itself: kernel, firmware and basic tools. Only install.sh uses this list.
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+base
+base-devel
+linux
+linux-firmware
+linux-headers
+amd-ucode
+intel-ucode
+lvm2
+git
+man-db
+man-pages
+reflector
+rsync
+smartmontools
+unzip
+wget

@@ -1,5 +1,8 @@
-# Veonar terminal — standalone, usable on any Arch system (also part of base)
+# Default: terminal tools, with zsh, tmux and Neovim
 # One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- Veonar's settings for them ---
+veonar-dotfiles
 
 # --- shell ---
 zsh

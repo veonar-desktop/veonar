@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # install/packages.sh — install Veonar's packages from packages/*.txt
 
+# Always installed
+DEFAULT_GROUPS=(apps terminal dev boot firewall)
 OPTIONAL_GROUPS=(nvidia ai containers virtualization creative gaming mail tailscale fonts)
 
 # Fills SELECTED_GROUPS from --with, or by asking.
@@ -25,8 +27,8 @@ select_groups() {
 
     local g
     for g in "${!SELECTED_GROUPS[@]}"; do
-        if [[ ${SELECTED_GROUPS[g]} == dev ]]; then
-            info "group 'dev' is always installed now"
+        if [[ " ${DEFAULT_GROUPS[*]} " == *" ${SELECTED_GROUPS[g]} "* ]]; then
+            info "group '${SELECTED_GROUPS[g]}' is always installed"
             unset "SELECTED_GROUPS[g]"
         fi
     done
@@ -36,7 +38,7 @@ select_groups() {
     if [[ " ${SELECTED_GROUPS[*]} " == *' ai '* && " ${SELECTED_GROUPS[*]} " != *' nvidia '* ]]; then
         warn "group 'ai' uses CUDA and expects 'nvidia' as well"
     fi
-    info "groups: base terminal ${SELECTED_GROUPS[*]}"
+    info "groups: ${DEFAULT_GROUPS[*]} ${SELECTED_GROUPS[*]}"
 }
 
 # What the installer copied before Veonar had packages for it. pacman doesn't know these files
@@ -144,26 +146,26 @@ step_packages() {
 
     select_groups
 
-    local lists=("$VEONAR_DIR/packages/base.txt" "$VEONAR_DIR/packages/terminal.txt")
+    local lists=("$VEONAR_DIR/packages/system.txt")
     local g
-    for g in "${SELECTED_GROUPS[@]}"; do lists+=("$VEONAR_DIR/packages/$g.txt"); done
+    for g in "${DEFAULT_GROUPS[@]}" "${SELECTED_GROUPS[@]}"; do lists+=("$VEONAR_DIR/packages/$g.txt"); done
 
     local official=() aur=() f
     for f in "${lists[@]}"; do
         mapfile -t -O "${#official[@]}" official < <(read_list "$f" official)
         mapfile -t -O "${#aur[@]}" aur < <(read_list "$f" aur)
     done
-    info "${#official[@]} packages from the official repos"
 
     # Veonar's own packages. A dry-run on a new system doesn't have the repository yet.
     if (( ! ${DRY_RUN:-0} )) && ! grep -qx veonar <<< "$(pacman-conf --repo-list)"; then
         die "Veonar's packages come from its own repository. Run this again and say yes to it"
     fi
-    # veonar-core brings veonar-theme and veonar-artwork
-    official+=(veonar-keyring veonar-conf veonar-boot veonar-core veonar-dotfiles)
+    official+=(veonar)    # the desktop, with everything in desktop.txt
     if [[ " ${SELECTED_GROUPS[*]} " == *' nvidia '* ]] || pacman -Q nvidia-utils >/dev/null 2>&1; then
         official+=(veonar-nvidia)
     fi
+
+    info "${#official[@]} packages, and what they need"
 
     # Veonar uses no AUR. Only your own packages.txt (veonar-personal) may list AUR packages.
     (( ${#aur[@]} == 0 )) || die "AUR packages in Veonar's lists: ${aur[*]}"

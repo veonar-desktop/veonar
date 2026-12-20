@@ -56,6 +56,8 @@ The installer can be run again at any time. Config files it replaces are kept wi
 | `tailscale` | Tailscale VPN |
 | `fonts` | All Nerd Fonts, about 8 GB |
 
+The apps, terminal tools, development tools, GRUB with snapshots, and the firewall are always installed. They are groups too, and you can remove any of their packages.
+
 You can also add a group later, with `veonar-setup add containers`; without a name it lists them.
 
 `./install.sh --help` lists every option. `veonar-personal` adds your own packages and links, from a folder or git repository of your own: [docs/personal.md](docs/personal.md), with [an example](https://git.flouda.net/veonar/veonar-personal).
@@ -134,7 +136,7 @@ cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
 | [`theme/`](theme) | GTK, Qt, cursor, GRUB theme, logo and wallpaper |
 | [`skel/`](skel) | Starter files for new users, which load Veonar's settings |
 | [`conf/`](conf/README.md), [`nvidia/`](nvidia) | System files for `/etc` |
-| [`packages/`](packages) | Package lists: `base`, `terminal` and the optional groups |
+| [`packages/`](packages) | Package lists: `system`, `desktop`, the default groups and the optional ones |
 | [`bin/`](bin) | Veonar's commands, such as `veonar-upgrade` and `veonar-rollback` |
 | [`install.sh`](install.sh), [`install/`](install) | The installer |
 | [`iso/`](iso/README.md) | Builds the live ISO |
@@ -169,11 +171,11 @@ Veonar's settings already come as packages from its own repository and are updat
 pacman -S veonar
 ```
 
-These are the packages. All but `veonar` exist already, and none needs an AUR helper:
+These are the packages. None of them needs an AUR helper:
 
 | Package | Contents |
 |---|---|
-| `veonar` | Pulls in what the desktop needs. Default apps are your choice, and can be removed |
+| `veonar` | Pulls in what the desktop can't do without. The apps come as groups, and can be removed |
 | `veonar-core` | Hyprland, shell, login screen, session |
 | `veonar-dotfiles` | zsh, kitty, tmux, Neovim |
 | `veonar-artwork` | Wallpaper, logo, cursor |

@@ -38,7 +38,7 @@ Try it in a virtual machine first: `iso/run-vm.sh --disk`, then `iso/run-vm.sh -
 
 | File | |
 |---|---|
-| `packages/base.txt`, `packages/terminal.txt` | Veonar's own lists |
+| `packages/` | `system`, `desktop` and the default groups: `apps`, `terminal`, `dev`, `boot`, `firewall` |
 | `iso/packages-extra.txt` | Only on the ISO: boot files, `archinstall` |
 | `iso/packages-exclude.txt` | Left out on the ISO: snapshots, kernel headers |
 | `iso/pacman.conf` | pacman's settings while building and in the live system |

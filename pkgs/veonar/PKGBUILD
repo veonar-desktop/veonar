@@ -1,0 +1,44 @@
+# Maintainer: flouda
+#
+# Brings the whole Veonar desktop: it has no files of its own, only dependencies.
+# Build it in this folder: makepkg.
+# It uses what is committed in this repository, not unsaved or uncommitted changes.
+#
+# Only what the desktop can't do without. Apps, terminal tools, GRUB, snapshots and the firewall
+# are groups: veonar-setup add
+
+pkgname=veonar
+pkgver=1
+pkgrel=1
+pkgdesc="The Veonar desktop: Hyprland with a shell of its own, in Gruvbox colors"
+arch=('any')
+url="https://veonar.io"
+license=('GPL-3.0-or-later')
+depends=(
+    'veonar-artwork' 'veonar-conf' 'veonar-core' 'veonar-keyring' 'veonar-theme'
+    # What veonar-core doesn't start itself, but a desktop needs
+    'bluez' 'bluez-utils' 'gnome-keyring' 'network-manager-applet' 'networkmanager'
+    'pipewire' 'pipewire-alsa' 'pipewire-pulse' 'power-profiles-daemon' 'sudo'
+    'noto-fonts' 'noto-fonts-emoji' 'ttf-fira-code')
+makedepends=('git')
+# Not here: the apps. The groups have them.
+optdepends=('veonar-boot: GRUB and bootable snapshots (veonar-setup add boot)'
+            'veonar-dotfiles: zsh, kitty, tmux and Neovim (veonar-setup add terminal)'
+            'veonar-nvidia: Nvidia graphics cards (veonar-setup add nvidia)')
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+# The ISO installs packages/desktop.txt instead of this package, so both must say the same.
+check() {
+    cd "$srcdir/veonar"
+    local p
+    diff <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' packages/desktop.txt | sort -u) \
+         <(for p in veonar veonar-core veonar-theme; do
+               # A new shell: nothing from this file gets mixed in
+               startdir="$PWD/pkgs/$p" bash -c 'source "$startdir/PKGBUILD"; printf "%s\n" "${depends[@]}"'
+           done | grep -v '^veonar-' | sort -u)
+}
+
+package() {
+    :
+}

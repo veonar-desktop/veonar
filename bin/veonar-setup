@@ -3,7 +3,7 @@
 # Shows every change and asks first. Safe to run again: what is in place stays as it is.
 #
 #   veonar-setup [PART...]          check these parts, or all of them, and offer what is missing
-#   veonar-setup add [GROUP...]     install optional groups and set them up, or list them
+#   veonar-setup add [GROUP...]     install groups of packages and set them up, or list them
 #   veonar-setup --testing on|off   also use veonar-testing, where new packages come first
 #   --dry-run                       only show what would change
 #   --yes                           accept the default answer to every question
@@ -55,7 +55,8 @@ while (( $# )); do
         -*)        usage >&2; die "unknown option: $1" ;;
         add)       add=1 ;;
         pacman|snapshots|login|firewall|startup|home|code)
-            (( ! add )) || die "no such group: $1"
+            # After "add" it's a group: there is a firewall of both kinds
+            if (( add )); then groups+=("$1"); shift; continue; fi
             parts+=("$1") ;;
         *)
             (( add )) || { usage >&2; die "no such part: $1"; }
@@ -595,8 +596,8 @@ part_code() {
     done
 }
 
-# ---- optional groups -------------------------------------------------------------------
-# Lists of packages, whose first line says what they are for: "# Optional: ..."
+# ---- groups -------------------------------------------------------------------
+# Lists of packages, whose first line says what they are for: "# Default: ..." or "# Optional: ..."
 GROUPS_DIR=/usr/share/veonar/groups
 self=$(realpath -- "${BASH_SOURCE[0]}")
 # Run from the repository, as install.sh does: the lists next to it
@@ -610,18 +611,23 @@ missing_packages() {
     pacman -T "${names[@]}" || true    # fails if some are missing
 }
 
+# True if FILE is the list of a group; packages/ also has others.
+is_group() { [[ -f $1 ]] && head -n 1 -- "$1" | grep -qE '^# (Default|Optional): '; }
+
 list_groups() {
-    step "Optional groups"
-    local file name state missing total
-    for file in "$GROUPS_DIR"/*.txt; do
-        if ! head -n 1 -- "$file" | grep -q '^# Optional: '; then continue; fi
-        name=${file##*/} name=${name%.txt} state=''
-        missing=$(missing_packages "$name" | wc -l)
-        total=$(sed 's/#.*//' "$file" | grep -c '[^[:space:]]')
-        if (( ! missing )); then state=' — installed'
-        elif (( missing < total )); then state=' — partly installed'
-        fi
-        printf '  %-16s%s%s\n' "$name" "$(sed -n '1s/^# Optional: //p' "$file")" "$state"
+    local kind file name state missing total
+    for kind in Default Optional; do
+        step "$kind groups"
+        for file in "$GROUPS_DIR"/*.txt; do
+            if ! head -n 1 -- "$file" | grep -q "^# $kind: "; then continue; fi
+            name=${file##*/} name=${name%.txt} state=''
+            missing=$(missing_packages "$name" | wc -l)
+            total=$(sed 's/#.*//' "$file" | grep -c '[^[:space:]]')
+            if (( ! missing )); then state=' — installed'
+            elif (( missing < total )); then state=' — partly installed'
+            fi
+            printf '  %-16s%s%s\n' "$name" "$(sed -n "1s/^# $kind: //p" "$file")" "$state"
+        done
     done
     info "add one with: veonar-setup add NAME"
 }
@@ -641,18 +647,60 @@ startup_image_misses() {
     return 1
 }
 
-setup_group_nvidia() {
-    local file=/etc/mkinitcpio.conf.d/nvidia.conf
-    [[ -f $file ]] || return 0
-    if (( dry_run )); then info "would check if the startup image has the driver"; return; fi
-    if ! startup_image_misses "$file"; then ok "the startup image has the driver"; return; fi
-    info "the startup image needs the driver"
+# rebuild_image FILE WHAT — build the startup image again if it is older than FILE.
+# 1 if the user says no.
+rebuild_image() {
+    [[ -f $1 ]] || return 0
+    if (( dry_run )); then info "would check if the startup image has $2"; return 0; fi
+    if ! startup_image_misses "$1"; then ok "the startup image has $2"; return 0; fi
+    info "the startup image needs $2"
     if ! confirm "Build it again?"; then
         warn "do this before you restart: sudo mkinitcpio -P"
-        return
+        return 1
     fi
-    sudo mkinitcpio -P || die "mkinitcpio failed — do NOT restart until the errors above are fixed (then again: veonar-setup add nvidia)"
-    ok "done. Restart to use the driver"
+    sudo mkinitcpio -P || die "mkinitcpio failed — do NOT restart until the errors above are fixed (then again: sudo mkinitcpio -P)"
+    ok "done, from the next start on"
+}
+
+setup_group_nvidia() { rebuild_image /etc/mkinitcpio.conf.d/nvidia.conf "the driver" || true; }
+
+# turn_on WHAT UNIT... — enable and start system services
+turn_on() {
+    local what=$1 unit off=()
+    shift
+    for unit in "$@"; do
+        if ! systemctl is-enabled --quiet "$unit" 2>/dev/null; then off+=("$unit"); fi
+    done
+    if (( ! ${#off[@]} )); then ok "$what: on"; return; fi
+    confirm "Turn on $what? (${off[*]})" || return 0
+    if sudo systemctl enable --now "${off[@]}"; then ok "$what: on now"; else warn "$what: not turned on"; fi
+}
+
+setup_group_apps() { turn_on "printing" cups.socket; }
+setup_group_dev() { part_code; }
+setup_group_firewall() { turn_on "the firewall's service" ufw.service; part_firewall; }
+
+setup_group_terminal() {
+    part_home
+    step "Shell"
+    local user shell
+    user=$(id -un) shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+    if [[ $shell == */zsh ]]; then ok "zsh is your shell"; return; fi
+    confirm "Make zsh your shell? Now it's $shell" || return 0
+    sudo chsh -s /usr/bin/zsh "$user" || die "could not change your shell"
+    ok "done, from the next login on"
+}
+
+setup_group_boot() {
+    part_snapshots
+    turn_on "cleaning up snapshots, and listing them in GRUB" \
+        snapper-timeline.timer snapper-cleanup.timer grub-btrfsd.service
+    rebuild_image /etc/mkinitcpio.conf.d/veonar.conf "what snapshots need" || return 0
+    part_startup
+    if (( dry_run )); then return; fi
+    if ! sudo grep -q 'themes/poly-dark' /boot/grub/grub.cfg && confirm "Write GRUB's menu again, with Veonar's theme?"; then
+        sudo grub-mkconfig -o /boot/grub/grub.cfg || die "grub-mkconfig failed — do NOT restart until this is fixed"
+    fi
 }
 
 # Containers without a root daemon: containerd runs as a service of the user.
@@ -707,6 +755,11 @@ setup_group_tailscale() { info "it's off until you want it: sudo systemctl enabl
 add_group() {
     local group=$1 missing how=-S
     step "Group $group"
+    # GRUB's package alone doesn't make a computer start with it, and that can't be done blindly.
+    if [[ $group == boot ]] && (( ! dry_run )) && ! sudo test -f /boot/grub/grub.cfg; then
+        warn "this computer doesn't start with GRUB, so this group isn't for it"
+        return
+    fi
     mapfile -t missing < <(missing_packages "$group")
     if (( ${#missing[@]} )); then
         if [[ $group == ai ]] && ! pacman -Q nvidia-utils >/dev/null 2>&1; then
@@ -736,9 +789,8 @@ if (( add )); then
     [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
     if (( ! ${#groups[@]} )); then list_groups; exit 0; fi
     for group in "${groups[@]}"; do
-        # No base or terminal, and nothing with a slash in it
-        if [[ ! $group =~ ^[a-z0-9-]+$ || ! -f $GROUPS_DIR/$group.txt ]] \
-            || ! head -n 1 "$GROUPS_DIR/$group.txt" | grep -q '^# Optional: '; then
+        # Nothing with a slash in it
+        if [[ ! $group =~ ^[a-z0-9-]+$ ]] || ! is_group "$GROUPS_DIR/$group.txt"; then
             die "no such group: $group. The list: veonar-setup add"
         fi
     done

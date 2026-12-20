@@ -4,19 +4,17 @@
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-conf
-pkgver=8
+pkgver=9
 pkgrel=1
 pkgdesc="System settings of the Veonar desktop"
 arch=('any')
 url="https://veonar.io"
 license=('GPL-3.0-or-later')
 # For veonar-setup and dconf's defaults.
-# veonar-boot: up to version 7 its files were in here. Without this line, an update would
-# delete them. It can go once everyone has version 8: not everyone wants GRUB.
-depends=('bash' 'dconf' 'diffutils' 'gawk' 'pacman' 'sudo' 'util-linux' 'veonar-keyring'
-         'veonar-boot')
+depends=('bash' 'dconf' 'diffutils' 'gawk' 'pacman' 'sudo' 'util-linux' 'veonar-keyring')
 makedepends=('git')
-optdepends=('snapper: snapshots'
+optdepends=('veonar-boot: GRUB and bootable snapshots'
+            'snapper: snapshots'
             'ufw: firewall'
             'gnome-keyring: unlocked when you log in')
 # Settings: pacman keeps your own changes
@@ -40,5 +38,5 @@ package() {
     # For: veonar-setup add
     while IFS= read -r f; do
         install -Dm644 -t "$pkgdir/usr/share/veonar/groups" "$f"
-    done < <(grep -l '^# Optional: ' packages/*.txt)
+    done < <(grep -lE '^# (Default|Optional): ' packages/*.txt)
 }

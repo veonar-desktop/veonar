@@ -1,0 +1,4 @@
+# Default: firewall that blocks connections from outside
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+ufw

@@ -1,4 +1,4 @@
-# Only on the ISO, on top of packages/base.txt and packages/terminal.txt.
+# Only on the ISO, on top of Veonar's default lists in packages/.
 # One package per line. '#' starts a comment.
 
 # --- booting the ISO ---
@@ -14,8 +14,6 @@ archinstall
 arch-install-scripts
 
 # --- Veonar's own packages (install/packages.sh adds them on an installed system) ---
-# Never veonar-boot, which veonar-conf brings: its startup hooks would replace the ones the
-# ISO starts with.
 veonar-keyring
 veonar-theme  # brings veonar-artwork
 

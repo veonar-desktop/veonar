@@ -1,0 +1,37 @@
+# Default: apps for every day
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- internet ---
+firefox
+chromium
+webapp-manager
+networkmanager-openvpn
+
+# --- files and system ---
+kitty
+nemo
+nemo-fileroller
+flatpak  # for apps of your own: Flathub is set up by the package
+gparted
+xorg-xhost  # gparted runs as root: its launcher uses this to open a window
+pavucontrol
+cups
+
+# --- office and text ---
+libreoffice-fresh
+gnome-calendar
+gnome-text-editor
+apostrophe  # Markdown
+qalculate-gtk
+
+# --- pictures, video and camera ---
+eog
+mpv
+snapshot
+
+# --- fonts for documents, websites and other terminals ---
+# The Nerd Fonts (about 8 GB) are an optional group: fonts.txt
+ttf-dejavu
+ttf-liberation
+ttf-nerd-fonts-symbols-mono
+ttf-ubuntu-font-family

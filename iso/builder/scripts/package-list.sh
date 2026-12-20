@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # package-list.sh REPO [group,group] — the ISO's packages, one per line.
-# base + terminal + optional groups + iso/packages-extra.txt − iso/packages-exclude.txt
+# system + desktop + default groups + optional groups + iso/packages-extra.txt − iso/packages-exclude.txt
 set -euo pipefail
 VEONAR_DIR=$1
 groups=${2:-}
 # shellcheck source=/dev/null
 source "$VEONAR_DIR/install/lib.sh"   # read_list, die
+# shellcheck source=/dev/null
+source "$VEONAR_DIR/install/packages.sh"   # DEFAULT_GROUPS
 
-lists=("$VEONAR_DIR/packages/base.txt" "$VEONAR_DIR/packages/terminal.txt")
+lists=("$VEONAR_DIR/packages/system.txt" "$VEONAR_DIR/packages/desktop.txt")
 IFS=, read -r -a names <<< "$groups"
-for g in "${names[@]}"; do
+for g in "${DEFAULT_GROUPS[@]}" "${names[@]}"; do
     lists+=("$VEONAR_DIR/packages/$g.txt")
 done
 lists+=("$VEONAR_DIR/iso/packages-extra.txt")

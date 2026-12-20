@@ -1,0 +1,11 @@
+# Default: starting up with GRUB, and into snapshots (btrfs)
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+veonar-boot
+grub
+efibootmgr
+btrfs-progs
+grub-btrfs
+inotify-tools  # grub-btrfsd needs inotifywait
+snapper
+snap-pac

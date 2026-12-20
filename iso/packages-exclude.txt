@@ -7,3 +7,7 @@ snap-pac
 grub-btrfs
 
 linux-headers  # only for building kernel modules
+
+# --- Veonar's own: the live system takes these files from the repository ---
+veonar-dotfiles
+veonar-boot  # its startup hooks would replace the ones the ISO starts with

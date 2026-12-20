@@ -141,7 +141,7 @@ startup_image_is_old() {
 step_system() {
     step "System configuration"
 
-    if (( ! ${DRY_RUN:-0} )) && ! pacman -Q veonar-conf veonar-boot veonar-core veonar-theme >/dev/null 2>&1; then
+    if (( ! ${DRY_RUN:-0} )) && ! pacman -Q veonar veonar-boot >/dev/null 2>&1; then
         die "Veonar's packages aren't installed (run step 'packages' first)"
     fi
 

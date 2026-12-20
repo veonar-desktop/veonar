@@ -1,0 +1,61 @@
+# What the desktop needs. On an installed system the package `veonar` brings all of it, so a
+# change here needs the same change in pkgs/ (the build checks it). The ISO uses this list.
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- session and login screen ---
+# greetd-tuigreet: fallback if Veonar's own greeter (core/greeter) fails
+# polkit-gnome: the password prompt for admin rights
+bash
+greetd
+greetd-tuigreet
+hyprland
+polkit-gnome
+quickshell
+sudo
+util-linux
+uwsm
+xdg-desktop-portal-gtk
+xdg-desktop-portal-hyprland
+gnome-keyring
+
+# --- bar, launcher and keybinds ---
+brightnessctl
+cliphist
+ddcutil
+hyprpicker
+hyprshot  # brings grim and slurp
+libnotify
+pacman-contrib  # checkupdates: the update counter in the bar
+playerctl
+procps-ng
+python  # bin/veonar-firefox
+tesseract
+tesseract-data-eng
+wl-clipboard
+wtype  # the launcher types the chosen emoji with it
+
+# --- sound ---
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+
+# --- network, bluetooth, power ---
+networkmanager
+network-manager-applet  # chooses the Wi-Fi network, until the shell can
+bluez
+bluez-utils
+upower  # battery in the bar
+power-profiles-daemon  # switched by clicking the battery
+
+# --- look (colors: theme/) ---
+# The Bibata cursor is bundled: theme/cursors/
+adw-gtk-theme
+adwaita-fonts
+papirus-icon-theme
+qt5ct
+qt6ct
+noto-fonts
+noto-fonts-emoji
+ttf-fira-code
+ttf-nerd-fonts-symbols
