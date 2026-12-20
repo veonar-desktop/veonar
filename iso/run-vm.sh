@@ -5,6 +5,12 @@
 #   iso/run-vm.sh --installed   only that disk, without the ISO: what veonar-install made
 #   (delete iso/out/disk.qcow2 to start over)
 #
+# Plain Arch, to test install.sh on an empty system (docs/vm-test.md):
+#   iso/run-vm.sh --arch             Arch's own ISO, iso/out/archlinux-x86_64.iso, with a disk
+#   iso/run-vm.sh --arch-installed   only that disk
+#   iso/run-vm.sh --arch-save        keep the disk as it is now
+#   iso/run-vm.sh --arch-reset       back to what was kept
+#
 # While the mouse is over the window, the VM gets every key, also your Hyprland shortcuts.
 # Move the mouse out to get them back. Not Ctrl+Alt+G: that also grabs the mouse, which
 # then freezes (pressing it again releases it).
@@ -12,12 +18,44 @@ set -euo pipefail
 out=$(dirname "$(realpath "$0")")/out
 disk=$out/disk.qcow2
 args=()
-if [[ ${1:-} == --installed ]]; then
+firmware=(-bios /usr/share/edk2/x64/OVMF.4m.fd)
+network=user,id=net
+arch_disk=$out/arch-test.qcow2 arch_vars=$out/arch-test-vars.fd
+
+case ${1:-} in
+    --arch-save|--arch-reset)
+        if pgrep -f "file=$arch_disk" >/dev/null; then echo "shut the virtual machine down first" >&2; exit 1; fi
+        for f in "$arch_disk" "$arch_vars"; do
+            from=$f to=$f.saved
+            if [[ $1 == --arch-reset ]]; then from=$f.saved to=$f; fi
+            [[ -e $from ]] || { echo "missing: $from" >&2; exit 1; }
+            cp --reflink=auto -- "$from" "$to"
+        done
+        echo "done"; exit 0 ;;
+esac
+if [[ ${1:-} == --arch || ${1:-} == --arch-installed ]]; then
+    # With a file of its own for the firmware: it remembers what the installed GRUB registers
+    if [[ $1 == --arch ]]; then
+        iso=$out/archlinux-x86_64.iso
+        [[ -e $iso ]] || { echo "no $iso — see docs/vm-test.md" >&2; exit 1; }
+        [[ -e $arch_disk ]] || qemu-img create -f qcow2 "$arch_disk" 60G
+        [[ -e $arch_vars ]] || cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$arch_vars"
+        args+=(-cdrom "$iso" -boot d)
+    else
+        iso=$arch_disk
+        [[ -e $arch_disk && -e $arch_vars ]] || { echo "no such disk yet — start with --arch" >&2; exit 1; }
+    fi
+    firmware=(-drive "if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd"
+              -drive "if=pflash,format=raw,file=$arch_vars")
+    args+=(-drive "file=$arch_disk,if=virtio")
+    # Only from this computer: ssh -p 2222 USER@localhost
+    network=user,id=net,hostfwd=tcp:127.0.0.1:2222-:22
+elif [[ ${1:-} == --installed ]]; then
     [[ -e $disk ]] || { echo "no test disk yet — start with --disk and run veonar-install" >&2; exit 1; }
     iso=$disk
     args+=(-drive "file=$disk,if=virtio")
 else
-    iso=$(find "$out" -maxdepth 1 -name '*.iso' -printf '%T@ %p\n' | sort -n | tail -n1 | cut -d' ' -f2-)
+    iso=$(find "$out" -maxdepth 1 -name 'veonar-*.iso' -printf '%T@ %p\n' | sort -n | tail -n1 | cut -d' ' -f2-)
     [[ -n $iso ]] || { echo "no ISO in $out — build one first (iso/README.md)" >&2; exit 1; }
     args+=(-cdrom "$iso")
     if [[ ${1:-} == --disk ]]; then
@@ -28,8 +66,8 @@ fi
 echo "Booting $iso"
 echo "Keyboard: the VM gets all shortcuts while the mouse is over it"
 exec qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 8G \
-    -bios /usr/share/edk2/x64/OVMF.4m.fd \
+    "${firmware[@]}" \
     -device virtio-vga-gl -display gtk,gl=on,grab-on-hover=on \
-    -device virtio-net-pci,netdev=net -netdev user,id=net \
+    -device virtio-net-pci,netdev=net -netdev "$network" \
     -device qemu-xhci -device usb-tablet \
     "${args[@]}"

@@ -1,23 +1,26 @@
 # Try Veonar in a virtual machine
 
-## The machine
+This installs plain Arch first and then Veonar on top, as on a real computer. It needs `qemu-full` and `edk2-ovmf` (`veonar-setup add virtualization`), about 40 GB of space and an hour or so.
 
-In virt-manager, choose "Customize configuration before install":
+## 1. Arch's ISO
 
-| Setting | Value |
-|---|---|
-| Image | The latest Arch ISO |
-| Firmware | **UEFI** |
-| CPUs, memory | 4, and 8 GB or more |
-| Disk | 60 GB, virtio |
-| Video | Virtio with **3D acceleration**: Hyprland needs it |
-| Display | Spice with **OpenGL**, listen type "None" |
+```bash
+cd ~/veonar
+curl -L -o iso/out/archlinux-x86_64.iso https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso
+curl -s https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt | grep ' archlinux-x86_64.iso' | (cd iso/out && sha256sum -c)
+```
 
-With an Nvidia card in your computer, the machine may stop with `eglInitialize failed`. Create it on the user session then: File → Add Connection → *QEMU/KVM user session*.
+The last line must say `OK`. Then start the machine:
 
-## archinstall
+```bash
+iso/run-vm.sh --arch
+```
 
-The same answers fit a real computer:
+It gets all keyboard shortcuts while the mouse is over it.
+
+## 2. archinstall
+
+Run `archinstall`. The same answers fit a real computer:
 
 | Option | Choice |
 |---|---|
@@ -30,21 +33,50 @@ The same answers fit a real computer:
 | Network | **NetworkManager** |
 | Additional packages | `git` |
 
-Restart, log in, and take a snapshot of the virtual machine to come back to.
+Afterwards choose to shut down, or run `poweroff`. Keep this state, so you can repeat the rest without `archinstall`:
 
-## Install
+```bash
+iso/run-vm.sh --arch-save
+iso/run-vm.sh --arch-installed
+```
 
-As in the [README](../README.md#install). Say no to `nvidia` and `ai`. Run `./install.sh` a second time afterwards: every line should say `ok`, because nothing is left to do. Then restart.
+`iso/run-vm.sh --arch-reset` goes back to it.
 
-## What to check
+## 3. Veonar
 
-- GRUB has a submenu with snapshots
+Log in, and install as in the [README](../README.md#install):
+
+```bash
+git clone https://git.flouda.net/veonar/veonar.git ~/veonar
+cd ~/veonar
+script -c ./install.sh ~/install.log    # also writes down what happens
+```
+
+Take the suggested answers. No to `nvidia` and `ai`; `containers` is worth a yes. Then run `./install.sh` a second time: nothing should be left to do. Restart with `reboot`.
+
+## 4. What to check
+
+In a terminal on the new desktop:
+
+```bash
+~/veonar/install/check-installed.sh
+```
+
+By hand:
+
 - The login screen appears, and logging in starts the desktop with bar and wallpaper
-- `Super` + `Enter`, `Super` + `D`, `Super` + `/`, `Super` + `P` and `Ctrl` + `Alt` + `L` work. If nothing happens, your own desktop may be catching the keys
-- `systemctl --failed` lists nothing
-- `sudo ufw status` says active, and `sudo snapper list-configs` shows `root` and `home`
-- After `sudo pacman -Syu` with an update, `sudo snapper list` has two new snapshots
+- `Super` + `Enter`, `Super` + `D`, `Super` + `/`, `Super` + `P` and `Ctrl` + `Alt` + `L` work
+- Firefox, the file manager, Neovim and VS Code open, and have Veonar's colors
+- Neovim gets its plugins at the first start, without errors
 - `nerdctl run --rm hello-world` works, if you chose `containers`
+- GRUB has a submenu with snapshots, and one of them starts
 - Going back works: [snapshots.md](snapshots.md)
+- Without the repository everything still works: `mv ~/veonar ~/veonar-away`, then restart
 
 Not a fault in a virtual machine: the bar may show no temperature, because there is no sensor.
+
+To look into it from your own computer, run `sudo pacman -S --needed openssh`, `sudo systemctl start sshd` and `sudo ufw allow ssh` in the machine, then `ssh -p 2222 USER@localhost` outside.
+
+## With virt-manager instead
+
+Choose "Customize configuration before install": UEFI, 4 CPUs, 8 GB or more, a 60 GB virtio disk, Virtio video with **3D acceleration** (Hyprland needs it), and Spice with **OpenGL** and listen type "None". With an Nvidia card in your computer it may stop with `eglInitialize failed`. Create it on the user session then: File → Add Connection → *QEMU/KVM user session*.
