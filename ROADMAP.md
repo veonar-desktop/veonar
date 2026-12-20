@@ -24,7 +24,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] `veonar-setup`, a command for the changes no package can make. It shows them and asks first
 - [x] `veonar-theme`, and the installer uses our packages for theme, cursor and wallpaper
 - [x] `veonar-conf` and `veonar-nvidia`: the settings in `/etc`, and `veonar-setup`
-- [ ] `veonar-core`, with `veonar-dev`: get this repository and work on Veonar with live links, and go back to the packages
+- [x] `veonar-core`, with `veonar-dev`: get this repository and work on Veonar with live links, and go back to the packages
 - [ ] `veonar-dotfiles`, with `veonar-personal`: add your own folder or git repository to an installed system
 - [ ] `veonar`, which brings all of them
 - [x] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
