@@ -91,11 +91,14 @@ add_repository() {
     sudo pacman-key --lsign-key "$MAIN_KEY" >/dev/null
     ok "pacman trusts Veonar's key"
 
-    # veonar-conf brings this file; pacman replaces this copy with it.
+    # veonar-conf brings this file as a setting. Word for word as in conf/pacman.d/veonar.conf:
+    # if this copy were different, pacman would keep it and leave the package's as .pacnew.
     if [[ ! -f $REPO_CONF ]]; then
         # $arch is for pacman
         # shellcheck disable=SC2016
-        printf '%s\n' '# Veonar'"'"'s package repository. veonar-conf replaces this file.' \
+        printf '%s\n' \
+            "# Veonar's package repository. /etc/pacman.conf loads this file; veonar-setup added that line." \
+            "# Only packages signed with Veonar's key are accepted." \
             '[veonar]' 'SigLevel = Required' 'Server = https://repo.veonar.io/veonar/$arch' > "$tmp/veonar.conf"
         sudo install -m 644 "$tmp/veonar.conf" "$REPO_CONF"
     fi
