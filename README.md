@@ -178,7 +178,8 @@ These are the packages. All but `veonar` exist already, and none needs an AUR he
 | `veonar-dotfiles` | zsh, kitty, tmux, Neovim |
 | `veonar-artwork` | Wallpaper, logo, cursor |
 | `veonar-theme` | Colors, GTK, Qt, icons, GRUB theme |
-| `veonar-conf` | System files in `/etc` |
+| `veonar-conf` | System files in `/etc`, and `veonar-setup` |
+| `veonar-boot` | GRUB, and starting into snapshots |
 | `veonar-nvidia` | Nvidia driver and settings |
 
 The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config`. The live ISO will be built from the same packages, with a one-step installer in the terminal. Packages and ISOs will be built and signed automatically, with downloads and documentation on veonar.io.

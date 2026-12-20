@@ -26,6 +26,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] `veonar-conf` and `veonar-nvidia`: the settings in `/etc`, and `veonar-setup`
 - [x] `veonar-core`, with `veonar-dev`: get this repository and work on Veonar with live links, and go back to the packages
 - [x] `veonar-dotfiles`, with `veonar-personal`: add your own folder or git repository to an installed system
+- [ ] `veonar-boot`: GRUB and bootable snapshots, apart from `veonar-conf`, so `veonar` doesn't need them
 - [ ] `veonar`, which brings all of them and what the desktop can't do without. Default apps come with the installation, but can be removed
 - [x] Development tools, VS Code included, move from the optional group `dev` to the default apps, also on the ISO
 - [x] Containers and virtual machines become optional groups
@@ -55,6 +56,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] Cheatsheet: tabs for tmux and Neovim
 - [ ] Show the cheatsheet at the first login
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
+- [ ] README: rewrite it. Much of it is out of date since Veonar comes as packages
 - [ ] Documentation for users and for developers, reviewed as a whole
 - [ ] veonar.io, showing the same documentation as `docs/`
 

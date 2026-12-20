@@ -160,7 +160,7 @@ step_packages() {
         die "Veonar's packages come from its own repository. Run this again and say yes to it"
     fi
     # veonar-core brings veonar-theme and veonar-artwork
-    official+=(veonar-keyring veonar-conf veonar-core veonar-dotfiles)
+    official+=(veonar-keyring veonar-conf veonar-boot veonar-core veonar-dotfiles)
     if [[ " ${SELECTED_GROUPS[*]} " == *' nvidia '* ]] || pacman -Q nvidia-utils >/dev/null 2>&1; then
         official+=(veonar-nvidia)
     fi

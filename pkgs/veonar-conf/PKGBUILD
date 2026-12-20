@@ -2,31 +2,27 @@
 #
 # Veonar's settings for the whole system, and veonar-setup. Build it in this folder: makepkg.
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
-#
-# Not for the live ISO: the startup hooks would replace the ones it starts with.
 
 pkgname=veonar-conf
-pkgver=7
+pkgver=8
 pkgrel=1
 pkgdesc="System settings of the Veonar desktop"
 arch=('any')
 url="https://veonar.io"
 license=('GPL-3.0-or-later')
-# grub-btrfs: mkinitcpio.conf.d/veonar.conf names its hook, and without that no startup image
-# can be built. The others are for veonar-setup and dconf's defaults.
-depends=('bash' 'btrfs-progs' 'dconf' 'diffutils' 'gawk' 'grub' 'grub-btrfs' 'mkinitcpio'
-         'pacman' 'sudo' 'util-linux' 'veonar-keyring')
+# For veonar-setup and dconf's defaults.
+# veonar-boot: up to version 7 its files were in here. Without this line, an update would
+# delete them. It can go once everyone has version 8: not everyone wants GRUB.
+depends=('bash' 'dconf' 'diffutils' 'gawk' 'pacman' 'sudo' 'util-linux' 'veonar-keyring'
+         'veonar-boot')
 makedepends=('git')
 optdepends=('snapper: snapshots'
             'ufw: firewall'
-            'gnome-keyring: unlocked when you log in'
-            'veonar-theme: the GRUB theme')
+            'gnome-keyring: unlocked when you log in')
 # Settings: pacman keeps your own changes
 backup=('etc/dconf/db/local.d/00-veonar'
         'etc/dconf/profile/user'
-        'etc/default/grub.d/veonar.cfg'
         'etc/firefox/policies/policies.json'
-        'etc/mkinitcpio.conf.d/veonar.conf'
         'etc/pacman.d/veonar.conf'
         'etc/xdg/mimeapps.list')
 source=("veonar::git+file://$startdir/../..")
@@ -38,10 +34,6 @@ package() {
     for f in "${backup[@]}"; do
         install -Dm644 "conf/${f#etc/}" "$pkgdir/$f"
     done
-
-    # In /usr/lib: pacman tells systemd about new files there
-    install -Dm644 -t "$pkgdir/usr/lib/systemd/system/grub-btrfsd.service.d" \
-        conf/systemd/system/grub-btrfsd.service.d/veonar.conf
 
     install -Dm755 -t "$pkgdir/usr/bin" bin/veonar-setup
 

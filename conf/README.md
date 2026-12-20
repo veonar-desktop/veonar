@@ -1,7 +1,7 @@
 # conf/ — Veonar's system configuration
 
 Files here mirror `/etc`: `conf/xdg/mimeapps.list` → `/etc/xdg/mimeapps.list`, `conf/pacman.d/veonar.conf` → `/etc/pacman.d/veonar.conf`, and so on.
-They are root-owned system files, so they are **copies** (no symlinks): a change here reaches a system with the next version of the package `veonar-conf`; greetd's two files are in `veonar-core`.
+They are root-owned system files, so they are **copies** (no symlinks): a change here reaches a system with the next version of the package `veonar-conf`. The three for starting up (`mkinitcpio.conf.d/`, `default/grub.d/`, `grub-btrfsd`) are in `veonar-boot`; greetd's two files are in `veonar-core`.
 
 Nvidia-specific files live in `nvidia/`, package `veonar-nvidia` (e.g. `nvidia/modprobe.d/nvidia.conf` → `/etc/modprobe.d/nvidia.conf`).
 
@@ -36,12 +36,13 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 | File | Rule | How |
 |---|---|---|
 | GTK, Qt, KDE | 1 | In `theme/etc/`, package `veonar-theme`. So is the pacman hook for the folder color |
-| Firefox policies, dconf, default apps, the drop-in for `grub-btrfsd` | 1 | Package `veonar-conf` |
+| Firefox policies, dconf, default apps | 1 | Package `veonar-conf` |
+| The drop-in for `grub-btrfsd` | 1 | Package `veonar-boot` |
 | greetd's config and drop-in | 1 | Come with `veonar-core`, like the login screen they start |
 | `nvidia/` | 1 | Package `veonar-nvidia` |
 | `modules-load.d/i2c.conf` | not needed | ddcutil brings the same file |
-| `mkinitcpio.conf` | 2 | `HOOKS` in `/etc/mkinitcpio.conf.d/veonar.conf`, which is read after the main file. Same package as the dependency on `grub-btrfs`: without its hook no initramfs can be built |
-| `default/grub` | 2 | The theme in `/etc/default/grub.d/veonar.cfg`. Kernel options set by archinstall or the user stay |
+| `mkinitcpio.conf` | 2 | `HOOKS` in `/etc/mkinitcpio.conf.d/veonar.conf`, which is read after the main file. In `veonar-boot`, the same package as the dependency on `grub-btrfs`: without its hook no initramfs can be built |
+| `default/grub` | 2 | The theme in `/etc/default/grub.d/veonar.cfg`, also in `veonar-boot`. Kernel options set by archinstall or the user stay |
 | `greetd/config.toml` | 2 | A config of our own, named with `--config` in our drop-in for `greetd.service` |
 | `pam.d/greetd` | 3 | `veonar-setup login`: two optional lines for GNOME Keyring. If it fails, the login still works |
 | `pacman.conf` | 3 | `veonar-setup pacman`: one line that loads `/etc/pacman.d/veonar*.conf`, and `[multilib]` if it isn't on yet |

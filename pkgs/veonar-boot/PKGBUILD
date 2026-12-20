@@ -1,0 +1,38 @@
+# Maintainer: flouda
+#
+# Starting up with GRUB, and into snapshots. Build it in this folder: makepkg.
+# It packages what is committed in this repository, not unsaved or uncommitted changes.
+#
+# Not for the live ISO: the startup hooks would replace the ones it starts with.
+
+pkgname=veonar-boot
+pkgver=1
+pkgrel=1
+pkgdesc="Boot menu and bootable snapshots of the Veonar desktop"
+arch=('any')
+url="https://veonar.io"
+license=('GPL-3.0-or-later')
+# grub-btrfs: mkinitcpio.conf.d/veonar.conf names its hook, and without that no startup image
+# can be built. inotify-tools: grub-btrfsd watches for new snapshots with it.
+depends=('btrfs-progs' 'grub' 'grub-btrfs' 'inotify-tools' 'mkinitcpio')
+makedepends=('git')
+optdepends=('snapper: snapshots'
+            'snap-pac: a snapshot before and after every pacman run'
+            'veonar-theme: the theme of the boot menu')
+# Settings: pacman keeps your own changes
+backup=('etc/default/grub.d/veonar.cfg'
+        'etc/mkinitcpio.conf.d/veonar.conf')
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+package() {
+    cd "$srcdir/veonar"
+    local f
+    for f in "${backup[@]}"; do
+        install -Dm644 "conf/${f#etc/}" "$pkgdir/$f"
+    done
+
+    # In /usr/lib: pacman tells systemd about new files there
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system/grub-btrfsd.service.d" \
+        conf/systemd/system/grub-btrfsd.service.d/veonar.conf
+}

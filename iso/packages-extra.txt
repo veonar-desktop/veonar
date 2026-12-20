@@ -14,7 +14,8 @@ archinstall
 arch-install-scripts
 
 # --- Veonar's own packages (install/packages.sh adds them on an installed system) ---
-# Never veonar-conf: its startup hooks would replace the ones the ISO starts with.
+# Never veonar-boot, which veonar-conf brings: its startup hooks would replace the ones the
+# ISO starts with.
 veonar-keyring
 veonar-theme  # brings veonar-artwork
 

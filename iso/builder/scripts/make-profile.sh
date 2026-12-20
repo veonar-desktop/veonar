@@ -53,7 +53,7 @@ do
     install -D -m 644 "$releng/airootfs/$f" "$root/$f"
 done
 
-# ---- /etc, as in the package veonar-conf, without what only an installed system needs ----
+# ---- /etc, as in the packages veonar-conf and veonar-boot, without what only an installed system needs ----
 while IFS= read -r -d '' f; do
     rel=${f#"$repo/conf/"}
     case $rel in

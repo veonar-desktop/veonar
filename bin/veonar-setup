@@ -657,12 +657,29 @@ setup_group_nvidia() {
 
 # Containers without a root daemon: containerd runs as a service of the user.
 setup_group_containers() {
-    if systemctl --user is-active --quiet containerd 2>/dev/null; then ok "containers run in your account, without root"; return; fi
-    confirm "Set up containers for your account? They run without root" || return 0
-    if containerd-rootless-setuptool.sh install; then
-        ok "done. Try: nerdctl run --rm hello-world"
+    # nerdctl looks for buildkit behind this socket, which starts it when an image is built.
+    # buildkit.service alone listens somewhere else.
+    local socket=buildkit-proxy.socket asked=0
+    if systemctl --user is-active --quiet containerd 2>/dev/null; then
+        ok "containers run in your account, without root"
     else
-        warn "containers aren't set up. After fixing the errors above: veonar-setup add containers"
+        confirm "Set up containers for your account? They run without root" || return 0
+        asked=1
+        if ! containerd-rootless-setuptool.sh install; then
+            warn "containers aren't set up. After fixing the errors above: veonar-setup add containers"
+            return
+        fi
+        ok "done. Try: nerdctl run --rm hello-world"
+    fi
+
+    if systemctl --user is-enabled --quiet "$socket" 2>/dev/null; then
+        ok "building images (nerdctl build) is set up"
+    elif (( asked )) || confirm "Set up building images too (nerdctl build)?"; then
+        if systemctl --user enable --now "$socket"; then
+            ok "images can be built now (nerdctl build)"
+        else
+            warn "nerdctl build isn't set up. Try again with: veonar-setup add containers"
+        fi
     fi
 }
 
