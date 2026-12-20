@@ -17,7 +17,7 @@ The snapshot subvolumes are **not** inside `@` / `@home`: replacing `@` during a
 
 ## Rolling back root
 
-1. Reboot, pick **Arch Linux snapshots** in GRUB, boot the snapshot you want (read-only, with an overlay — changes there are thrown away).
+1. Reboot, pick **Arch Linux snapshots** in GRUB, boot the snapshot you want (read-only, with an overlay — changes there are thrown away). Two messages are normal here: "The root device is not configured to be mounted read-write" and "Failed to start Remount Root and Kernel File Systems".
 2. Check that it works.
 3. Run `sudo veonar-rollback`. It lists the snapshots, sees which one you booted (from the kernel command line) and offers it — or type another number. `sudo veonar-rollback N` skips the question. The current `@` is kept as `@broken-<date>`.
 4. Reboot. When everything is fine, delete the old root: `sudo veonar-rollback --cleanup` (lists every `@broken-*` and asks).
