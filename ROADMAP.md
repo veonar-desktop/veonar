@@ -22,7 +22,8 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] Decide how to handle files in `/etc` that belong to other packages ([conf/README.md](conf/README.md#how-these-files-get-into-packages))
 - [x] Move `mkinitcpio`, GRUB and greetd settings into files of our own, and drop the three that aren't needed
 - [x] `veonar-setup`, a command for the changes no package can make. It shows them and asks first
-- [ ] The other packages: `veonar`, `veonar-core`, `veonar-dotfiles`, `veonar-theme`, `veonar-conf`, `veonar-nvidia`
+- [x] `veonar-theme`, and the installer uses our packages for theme, cursor and wallpaper
+- [ ] The other packages: `veonar`, `veonar-core`, `veonar-dotfiles`, `veonar-conf`, `veonar-nvidia`
 - [x] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
 - [ ] Hyprland with its libraries, and Quickshell, only in versions tested with Veonar. The rest always follows Arch
 - [ ] `veonar-upgrade` shows known problems before upgrading

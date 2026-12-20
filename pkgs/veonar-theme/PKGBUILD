@@ -1,0 +1,60 @@
+# Maintainer: flouda
+#
+# Veonar's look for GTK, Qt and KDE apps, GRUB and the folder icons. Build it in this folder:
+# makepkg. It packages what is committed in this repository, not unsaved or uncommitted changes.
+
+pkgname=veonar-theme
+pkgver=1
+pkgrel=1
+pkgdesc="GTK, Qt, KDE and GRUB theme of the Veonar desktop"
+arch=('any')
+url="https://veonar.io"
+# MIT: the GRUB theme and papirus-folders. The GRUB theme's font is GNU Unifont.
+license=('GPL-3.0-or-later' 'MIT' 'GPL-2.0-or-later WITH Font-exception-2.0')
+# What the theme files name: GTK theme, icons, cursor, font
+depends=('adw-gtk-theme' 'papirus-icon-theme' 'veonar-artwork' 'adwaita-fonts' 'bash')
+makedepends=('git')
+optdepends=('qt5ct: the look for Qt 5 apps'
+            'qt6ct: the look for Qt 6 apps'
+            'grub: the boot menu')
+conflicts=('papirus-folders')    # the same command
+# Settings: pacman keeps your own changes
+backup=('etc/gtk-3.0/settings.ini'
+        'etc/xdg/kdeglobals'
+        'etc/xdg/kdenliverc'
+        'etc/xdg/veonar/qt.qss')
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+package() {
+    cd "$srcdir/veonar"
+    local f
+
+    # GTK 3 theme for apps running as root; the settings.ini below names it
+    install -Dm644 theme/gtk/veonar-gtk3.css "$pkgdir/usr/share/themes/Veonar/gtk-3.0/gtk.css"
+    install -Dm644 theme/gtk/gruvbox.css "$pkgdir/usr/share/themes/Veonar/gtk-3.0/gruvbox.css"
+
+    # The colors, for the settings in a user's home folder to load
+    install -Dm644 theme/gtk/gruvbox.css "$pkgdir/usr/share/veonar/gtk/gruvbox.css"
+    install -Dm644 theme/qt/gruvbox.conf "$pkgdir/usr/share/veonar/qt/gruvbox.conf"
+    install -Dm644 theme/qt/VeonarGruvbox.colors "$pkgdir/usr/share/color-schemes/VeonarGruvbox.colors"
+
+    # Defaults for the whole system
+    for f in gtk-3.0/settings.ini xdg/kdeglobals xdg/kdenliverc xdg/veonar/qt.qss xdg/veonar/arrow-down.svg; do
+        install -Dm644 "theme/etc/$f" "$pkgdir/etc/$f"
+    done
+
+    # Folder color
+    install -Dm755 theme/papirus/papirus-folders "$pkgdir/usr/bin/papirus-folders"
+    install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" theme/papirus/veonar-papirus-folders.hook
+
+    # GRUB theme. Copied to /boot by the installer: GRUB can't always read /usr.
+    install -d "$pkgdir/usr/share/grub/themes/poly-dark"
+    tar -xzf theme/grub/poly-dark/poly-dark.tar.gz --strip-components=1 --no-same-owner \
+        --exclude='*/install.sh' --exclude='*/README.md' --exclude='*/LICENSE' \
+        -C "$pkgdir/usr/share/grub/themes/poly-dark"
+    chmod -R u=rwX,go=rX "$pkgdir/usr/share/grub/themes/poly-dark"
+
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" \
+        licenses/{poly-dark,unifont,papirus-folders}.LICENSE
+}

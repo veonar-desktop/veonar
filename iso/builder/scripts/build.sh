@@ -31,6 +31,10 @@ bash "$here/make-profile.sh" /veonar /work/profile "$groups"
 
 echo "==> Keyring"
 pacman -Sy --noconfirm --needed archlinux-keyring
+# Veonar's key, for its own packages. The main key, as in keys/README.md
+pacman-key --init
+pacman-key --add /veonar/keys/veonar.asc
+pacman-key --lsign-key 4F98A6FA852946147257CFEED2FA34F00591F225
 
 echo "==> ISO"
 mkdir /work/iso

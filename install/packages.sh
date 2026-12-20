@@ -30,6 +30,41 @@ select_groups() {
     info "groups: base terminal ${SELECTED_GROUPS[*]}"
 }
 
+# What the installer copied before Veonar had packages for it. pacman doesn't know these files
+# and would refuse to install over them.
+OLD_COPIES=(
+    /usr/share/veonar/wallpapers/default.png
+    '/usr/share/icons/Bibata-Modern-Classic/*'
+    /etc/gtk-3.0/settings.ini
+    /etc/xdg/kdeglobals
+    /etc/xdg/kdenliverc
+    /etc/xdg/veonar/qt.qss
+    /etc/xdg/veonar/arrow-down.svg
+)
+
+# keep_own_settings — if one of those files in /etc isn't Veonar's version, keep it as
+# FILE.veonar-bak before the package replaces it.
+keep_own_settings() {
+    local f
+    for f in "${OLD_COPIES[@]}"; do
+        [[ $f == /etc/* && -f $f && ! -e $f.veonar-bak ]] || continue
+        cmp -s "$VEONAR_DIR/theme$f" "$f" || run sudo cp -a "$f" "$f.veonar-bak"
+    done
+}
+
+# Copies in places where they would win over the package's files.
+remove_old_copies() {
+    if [[ -d /usr/local/share/themes/Veonar ]]; then
+        run sudo rm -r /usr/local/share/themes/Veonar
+    fi
+    if [[ -e /usr/local/bin/papirus-folders ]]; then
+        run sudo rm /usr/local/bin/papirus-folders
+    fi
+    if [[ -e /etc/pacman.d/hooks/veonar-papirus-folders.hook ]]; then
+        run sudo rm /etc/pacman.d/hooks/veonar-papirus-folders.hook
+    fi
+}
+
 step_packages() {
     step "Installing packages"
 
@@ -55,11 +90,20 @@ step_packages() {
     done
     info "${#official[@]} packages from the official repos"
 
-    # Brings later changes of Veonar's key. Only if its repository is on.
-    if grep -qx veonar <<< "$(pacman-conf --repo-list)"; then official+=(veonar-keyring); fi
+    # Veonar's own packages. A dry-run on a new system doesn't have the repository yet.
+    if (( ! ${DRY_RUN:-0} )) && ! grep -qx veonar <<< "$(pacman-conf --repo-list)"; then
+        die "Veonar's packages come from its own repository. Run this again and say yes to it"
+    fi
+    official+=(veonar-keyring veonar-theme)    # veonar-theme brings veonar-artwork
+    local replace=()
+    if ! pacman -Q veonar-artwork veonar-theme >/dev/null 2>&1; then
+        keep_own_settings
+        for f in "${OLD_COPIES[@]}"; do replace+=(--overwrite "${f#/}"); done
+    fi
 
     # Veonar uses no AUR. Only your own packages.txt (--personal) may list AUR packages.
     (( ${#aur[@]} == 0 )) || die "AUR packages in Veonar's lists: ${aur[*]}"
 
-    run sudo pacman -Syu --needed "${official[@]}"
+    run sudo pacman -Syu --needed "${replace[@]}" "${official[@]}"
+    remove_old_copies
 }

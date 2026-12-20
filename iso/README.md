@@ -44,7 +44,8 @@ Try it in a virtual machine first: `iso/run-vm.sh --disk`, then `iso/run-vm.sh -
 | `iso/pacman.conf` | pacman's settings while building and in the live system |
 | `iso/services.txt` | Services that are enabled |
 | `iso/live/` | `veonar-install`, its `archinstall` settings, the plugin that copies Veonar and the first-login script |
-| `conf/`, `core/`, `theme/`, `bin/` | Same files as on an installed system |
+| `conf/`, `core/`, `bin/` | Same files as on an installed system |
+| `veonar-theme`, `veonar-artwork` | Theme, cursor and wallpaper, from Veonar's repository (`veonar`, not `veonar-testing`) |
 
 Only files tracked by git are copied to the ISO (with uncommitted changes), so secrets and
 local leftovers stay out. A new file has to be added with `git add` first.

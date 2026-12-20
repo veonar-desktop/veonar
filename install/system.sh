@@ -1,43 +1,24 @@
 #!/usr/bin/env bash
 # install/system.sh — copy conf/ (and nvidia/) into /etc, then rebuild what depends on it.
 
+# The theme is in /usr/share (package veonar-theme). GRUB gets a copy in /boot, which it can
+# read even if the rest of the disk is encrypted.
 install_grub_theme() {
-    local archive=$VEONAR_DIR/theme/grub/poly-dark/poly-dark.tar.gz
-    local target=/boot/grub/themes/poly-dark tmp as_root=sudo
+    local theme=/usr/share/grub/themes/poly-dark target=/boot/grub/themes/poly-dark as_root=sudo
     # Often only root can read /boot. A dry-run never asks for sudo, so it may not know.
     [[ ${DRY_RUN:-0} -eq 1 ]] && as_root=''
-    tmp=$(mktemp -d)
-    tar -xzf "$archive" --strip-components=1 -C "$tmp"
-    if $as_root test -d "$target" && $as_root diff -rq "$tmp" "$target" >/dev/null 2>&1; then
+    if [[ ! -d $theme && ${DRY_RUN:-0} -eq 0 ]]; then
+        warn "no GRUB theme: veonar-theme isn't installed (run step 'packages' first)"
+    elif $as_root test -d "$target" && $as_root diff -rq "$theme" "$target" >/dev/null 2>&1; then
         ok "GRUB theme poly-dark is up to date"
     else
+        # Away with the old copy first, or files the new one doesn't have would stay
+        run sudo rm -rf /boot/grub/themes/poly-dark
         run sudo mkdir -p "$target"
-        run sudo cp -r "$tmp/." "$target/"
+        run sudo cp -r "$theme/." "$target/"
         CHANGED_FILES+=("$target")
         if [[ ${DRY_RUN:-0} -eq 1 ]]; then info "would install the GRUB theme, unless it's there already"; else ok "installed the GRUB theme poly-dark"; fi
     fi
-    rm -rf "$tmp"
-}
-
-# Cursor theme, bundled (official repos don't have it). /usr/share/icons, because that is
-# where every app looks, also as root. Left alone while the AUR package owns the files.
-install_cursor_theme() {
-    local name=Bibata-Modern-Classic icons=/usr/share/icons tmp
-    local archive=$VEONAR_DIR/theme/cursors/$name.tar.xz
-    if pacman -Qqo "$icons/$name" >/dev/null 2>&1; then
-        warn "cursor $name belongs to package $(pacman -Qqo "$icons/$name" | paste -sd' ') — left alone"
-        warn "  to use Veonar's copy: remove that package, then ./install.sh --only system"
-        return
-    fi
-    tmp=$(mktemp -d)
-    tar -xJf "$archive" -C "$tmp"
-    if [[ -d $icons/$name ]] && diff -rq "$tmp/$name" "$icons/$name" >/dev/null 2>&1; then
-        ok "cursor theme $name is up to date"
-    else
-        run sudo tar -xJf "$archive" --no-same-owner -C "$icons"
-        if [[ ${DRY_RUN:-0} -eq 1 ]]; then info "would install cursor theme $name"; else ok "installed cursor theme $name"; fi
-    fi
-    rm -rf "$tmp"
 }
 
 # restore_original FILE SHA256...
@@ -189,21 +170,12 @@ step_system() {
     fi
 
     install_grub_theme
-    install_cursor_theme
-
-    # Default wallpaper; ~/.config/veonar/wallpaper overrides it (WallpaperImage.qml)
-    install_system_file "$VEONAR_DIR/theme/wallpapers/default.png" /usr/share/veonar/wallpapers/default.png
 
     # Firefox: the default profile, Veonar's look, and the launcher entry that opens it
     for f in "$VEONAR_DIR"/core/firefox/*.{json,css}; do
         install_system_file "$f" "/usr/share/veonar/firefox/${f##*/}"
     done
     install_system_file "$VEONAR_DIR/core/firefox/firefox.desktop" /usr/local/share/applications/firefox.desktop
-
-    # GTK 3 theme for apps running as root (named in conf/gtk-3.0/settings.ini)
-    local gtk_theme=/usr/local/share/themes/Veonar/gtk-3.0
-    install_system_file "$VEONAR_DIR/theme/gtk/veonar-gtk3.css" "$gtk_theme/gtk.css"
-    install_system_file "$VEONAR_DIR/theme/gtk/gruvbox.css" "$gtk_theme/gruvbox.css"
 
     ensure_locale
 

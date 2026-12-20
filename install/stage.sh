@@ -44,10 +44,7 @@ put_dir dotfiles/nvim     "$share/nvim" -not -name nvim-pack-lock.json
 put dotfiles/zsh/.zshrc         "$share/zsh/zshrc"
 put dotfiles/zsh/.zprofile      "$share/zsh/zprofile"
 put dotfiles/tmux/.tmux.conf    "$share/tmux/tmux.conf"
-put theme/gtk/gruvbox.css       "$share/gtk/gruvbox.css"
-put theme/qt/gruvbox.conf       "$share/qt/gruvbox.conf"
-put theme/wallpapers/default.png "$share/wallpapers/default.png"
-put theme/qt/VeonarGruvbox.colors "$dest/usr/share/color-schemes/VeonarGruvbox.colors"
+# The wallpaper and colors come from the packages veonar-artwork and veonar-theme.
 put core/uwsm/env               "$dest/usr/share/uwsm/env.d/50-veonar"
 put core/uwsm/env-hyprland      "$dest/usr/share/uwsm/env-hyprland.d/50-veonar"
 # Not /usr/share/applications: the firefox package owns that file. This folder wins over it.

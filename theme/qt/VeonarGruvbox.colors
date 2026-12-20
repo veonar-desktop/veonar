@@ -1,5 +1,5 @@
 # Veonar's Gruvbox colors for KDE apps (Kdenlive): they ignore qt6ct's palette.
-# Same values as theme/qt/gruvbox.conf; conf/xdg/kdeglobals repeats them as the default.
+# Same values as theme/qt/gruvbox.conf; theme/etc/xdg/kdeglobals repeats them as the default.
 [General]
 ColorScheme=VeonarGruvbox
 Name=Veonar Gruvbox

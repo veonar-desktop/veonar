@@ -20,6 +20,8 @@ say "$(wc -l < "$profile/packages.x86_64") packages"
 
 # For building and for the live system. CheckSpace fails inside a container.
 sed '/^CheckSpace/d' "$repo/iso/pacman.conf" > "$profile/pacman.conf"
+# Veonar's own packages (build.sh makes pacman trust the key)
+cat "$repo/conf/pacman.d/veonar.conf" >> "$profile/pacman.conf"
 install -D -m 644 "$repo/iso/pacman.conf" "$root/etc/pacman.conf"
 
 # ---- boot menu ----
@@ -122,17 +124,9 @@ share=$root/usr/share/veonar
 for f in shell.qml LoginView.qml Theme.qml hyprland.lua keyboard.lua veonar.png; do
     install -D -m 644 "$repo/core/greeter/$f" "$share/greeter/$f"
 done
-install -D -m 644 "$repo/theme/wallpapers/default.png" "$share/wallpapers/default.png"
 for f in "$repo"/core/firefox/*.{json,css}; do install -D -m 644 "$f" "$share/firefox/${f##*/}"; done
 install -D -m 644 "$repo/core/firefox/firefox.desktop" "$root/usr/local/share/applications/firefox.desktop"
-gtk=$root/usr/local/share/themes/Veonar/gtk-3.0
-install -D -m 644 "$repo/theme/gtk/veonar-gtk3.css" "$gtk/gtk.css"
-install -D -m 644 "$repo/theme/gtk/gruvbox.css" "$gtk/gruvbox.css"
-mkdir -p "$root/usr/share/icons"
-tar -xJf "$repo/theme/cursors/Bibata-Modern-Classic.tar.xz" --no-same-owner -C "$root/usr/share/icons"
-# Folder color: conf/pacman.d/hooks/veonar-papirus-folders.hook applies it during the build.
-install -d "$root/var/lib/papirus-folders"
-printf 'theme=Papirus-Dark\ncolor=yaru\n' > "$root/var/lib/papirus-folders/keep"
+# The theme, cursor, wallpaper and folder color come from the package veonar-theme.
 
 # ---- veonar-install, only on the ISO ----
 install -D -m 755 "$repo/iso/live/veonar-install" "$root/usr/local/bin/veonar-install"

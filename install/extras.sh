@@ -45,19 +45,6 @@ install_code_extensions() {
     (( missing )) || ok "VS Code extensions installed (${#want[@]})"
 }
 
-# Papirus folder color. Only set it when none was saved yet, so a color the user picked
-# stays. After icon updates, conf/pacman.d/hooks/veonar-papirus-folders.hook restores it.
-set_folder_color() {
-    local color=yaru theme=Papirus-Dark
-    if [[ ! -d /usr/share/icons/$theme ]]; then
-        info "$theme not installed — skipping the folder color"
-    elif [[ -s /var/lib/papirus-folders/keep ]]; then
-        ok "folder color is set ($(sed -n 's/^color=//p' /var/lib/papirus-folders/keep))"
-    else
-        run sudo /usr/local/bin/papirus-folders -C "$color" -t "$theme"
-    fi
-}
-
 step_extras() {
     step "Extras"
 
@@ -70,7 +57,6 @@ step_extras() {
         install_system_file "$f" "/usr/local/bin/${f##*/}" 755
     done
 
-    set_folder_color
     install_code_extensions
 
     # Marker the bar watches for finished upgrades (bin/veonar-upgrade writes it).

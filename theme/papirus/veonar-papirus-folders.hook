@@ -1,0 +1,13 @@
+# Veonar's folder color. An update of papirus-icon-theme resets it: put the saved one back.
+# Without a saved one (a new system), set Veonar's. Another color: sudo papirus-folders -C NAME
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = papirus-icon-theme
+Target = veonar-theme
+
+[Action]
+Description = Setting the Papirus folder color...
+When = PostTransaction
+Exec = /bin/sh -c 'if [ -s /var/lib/papirus-folders/keep ]; then papirus-folders -R; else papirus-folders -C yaru -t Papirus-Dark; fi'
