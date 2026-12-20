@@ -7,12 +7,13 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=2
+pkgver=3
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
 url="https://veonar.io"
-license=('GPL-3.0-or-later')
+# BSD: a few settings from Hyprland's own config. Unicode: the emoji list.
+license=('GPL-3.0-or-later' 'BSD-3-Clause' 'Unicode-3.0')
 depends=(
     # session and login screen
     'bash' 'greetd' 'greetd-tuigreet' 'hyprland' 'polkit-gnome' 'quickshell' 'util-linux' 'uwsm'
@@ -120,4 +121,6 @@ package() {
     for f in "${_commands[@]}"; do
         install -Dm755 -t "$pkgdir/usr/bin" "bin/$f"
     done
+
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" licenses/{hyprland,unicode-emoji}.LICENSE
 }

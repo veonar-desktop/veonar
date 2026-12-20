@@ -1,0 +1,99 @@
+# Maintainer: flouda
+#
+# Veonar's settings for zsh, kitty, tmux and Neovim, and starter files for new users.
+# Build it in this folder: makepkg.
+# It packages what is committed in this repository, not unsaved or uncommitted changes.
+
+pkgname=veonar-dotfiles
+pkgver=1
+pkgrel=1
+pkgdesc="zsh, kitty, tmux and Neovim settings of the Veonar desktop"
+arch=('any')
+url="https://veonar.io"
+# MIT: kitty's colors, and settings taken from Neovim plugins
+license=('GPL-3.0-or-later' 'MIT')
+# The GTK and Qt files in /etc/skel load its colors
+depends=('veonar-theme')
+makedepends=('git')
+checkdepends=('lua' 'python' 'zsh')
+# Only settings: each program can be left out
+optdepends=('zsh: the shell'
+            'zsh-autosuggestions: suggestions from your history'
+            'zsh-syntax-highlighting: colors while you type'
+            'fzf: search in history and files'
+            'fd: faster file search for fzf'
+            'zoxide: cd that remembers folders'
+            'ranger: file manager in the terminal'
+            'kitty: the terminal'
+            'ttf-fira-code: its font'
+            'tmux: several terminals in one'
+            'wl-clipboard: copy from tmux'
+            'neovim: the editor'
+            'git: gets the plugins of Neovim'
+            'tree-sitter-cli: syntax parsers for Neovim'
+            'code: editor, with settings for new users'
+            'nerdctl: containers, with settings for new users'
+            'qt5ct: the look for Qt 5 apps'
+            'qt6ct: the look for Qt 6 apps')
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+# Short files that load the settings in /usr/share/veonar, so updates reach everyone
+_starters=(.zshrc .zprofile .tmux.conf .config/kitty/kitty.conf .config/nvim/init.lua
+           .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css)
+# Whole files that belong to the user from then on: programs rewrite them, or can't load a
+# second file
+_copies=(.config/nvim/nvim-pack-lock.json .config/nerdctl/nerdctl.toml
+         '.config/Code - OSS/User/settings.json'
+         .config/gtk-3.0/settings.ini .config/gtk-4.0/settings.ini
+         .config/qt5ct/qt5ct.conf .config/qt6ct/qt6ct.conf)
+# Settings: pacman keeps your own changes
+backup=("${_starters[@]/#/etc/skel/}" "${_copies[@]/#/etc/skel/}")
+
+# A mistake in these files could leave someone without a working shell.
+check() {
+    cd "$srcdir/veonar"
+    local f
+
+    for f in dotfiles/zsh/.zshrc dotfiles/zsh/.zprofile skel/.zshrc skel/.zprofile; do
+        zsh -n "$f"
+    done
+    find dotfiles/nvim skel/.config/nvim -name '*.lua' -exec luac -p {} +
+    for f in dotfiles/nvim/nvim-pack-lock.json dotfiles/code/settings.json; do
+        python -m json.tool "$f" > /dev/null
+    done
+    python -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' dotfiles/nerdctl/nerdctl.toml
+}
+
+package() {
+    cd "$srcdir/veonar"
+    local share="$pkgdir/usr/share/veonar" skel="$pkgdir/etc/skel" f v
+
+    install -Dm644 dotfiles/zsh/.zshrc "$share/zsh/zshrc"
+    install -Dm644 dotfiles/zsh/.zprofile "$share/zsh/zprofile"
+    install -Dm644 dotfiles/tmux/.tmux.conf "$share/tmux/tmux.conf"
+    # current-theme.conf is a link to theme/kitty; install copies the file
+    install -Dm644 -t "$share/kitty" dotfiles/kitty/{kitty,current-theme}.conf
+    while IFS= read -r -d '' f; do
+        install -Dm644 "dotfiles/nvim/$f" "$share/nvim/$f"
+    done < <(find dotfiles/nvim -name '*.lua' -printf '%P\0')
+
+    for f in "${_starters[@]}"; do
+        install -Dm644 "skel/$f" "$skel/$f"
+    done
+
+    install -Dm644 -t "$skel/.config/nvim" dotfiles/nvim/nvim-pack-lock.json
+    install -Dm644 -t "$skel/.config/nerdctl" dotfiles/nerdctl/nerdctl.toml
+    install -Dm644 -t "$skel/.config/Code - OSS/User" dotfiles/code/settings.json
+    for v in 3 4; do
+        install -Dm644 -t "$skel/.config/gtk-$v.0" "theme/gtk-$v.0/settings.ini"
+    done
+    for v in 5 6; do
+        install -Dm644 -t "$skel/.config/qt${v}ct" "theme/qt/qt${v}ct.conf"
+        # In the repository it names a link in the home folder
+        sed -i 's|^color_scheme_path=.*|color_scheme_path=/usr/share/veonar/qt/gruvbox.conf|' \
+            "$skel/.config/qt${v}ct/qt${v}ct.conf"
+    done
+
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" licenses/{gruvbox,neovim-plugins}.LICENSE
+}
