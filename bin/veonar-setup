@@ -3,6 +3,7 @@
 # Shows every change and asks first. Safe to run again: what is in place stays as it is.
 #
 #   veonar-setup [PART...]          check these parts, or all of them, and offer what is missing
+#   veonar-setup add [GROUP...]     install optional groups and set them up, or list them
 #   veonar-setup --testing on|off   also use veonar-testing, where new packages come first
 #   --dry-run                       only show what would change
 #   --yes                           accept the default answer to every question
@@ -38,10 +39,10 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 ALL_PARTS=(pacman snapshots login firewall startup home code)
-dry_run=0 yes=0 testing='' parts=()
+dry_run=0 yes=0 testing='' parts=() add=0 groups=()
 while (( $# )); do
     case $1 in
         --dry-run) dry_run=1 ;;
@@ -51,8 +52,14 @@ while (( $# )); do
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
             shift ;;
         -h|--help) usage; exit 0 ;;
-        pacman|snapshots|login|firewall|startup|home|code) parts+=("$1") ;;
-        *) usage >&2; die "unknown option: $1" ;;
+        -*)        usage >&2; die "unknown option: $1" ;;
+        add)       add=1 ;;
+        pacman|snapshots|login|firewall|startup|home|code)
+            (( ! add )) || die "no such group: $1"
+            parts+=("$1") ;;
+        *)
+            (( add )) || { usage >&2; die "no such part: $1"; }
+            groups+=("$1") ;;
     esac
     shift
 done
@@ -68,6 +75,7 @@ confirm() {
 }
 
 if [[ -n $testing && ${#parts[@]} -eq 0 ]]; then parts=(pacman); fi
+if (( add )) && (( ${#parts[@]} )); then die "add groups and check parts one after the other"; fi
 if (( ! ${#parts[@]} )); then parts=("${ALL_PARTS[@]}"); fi
 
 tmp=$(mktemp -d)
@@ -586,5 +594,139 @@ part_code() {
         fi
     done
 }
+
+# ---- optional groups -------------------------------------------------------------------
+# Lists of packages, whose first line says what they are for: "# Optional: ..."
+GROUPS_DIR=/usr/share/veonar/groups
+self=$(realpath -- "${BASH_SOURCE[0]}")
+# Run from the repository, as install.sh does: the lists next to it
+if [[ -f ${self%/bin/*}/install.sh && -d ${self%/bin/*}/packages ]]; then GROUPS_DIR=${self%/bin/*}/packages; fi
+
+# missing_packages GROUP — the packages that aren't installed, one per line
+missing_packages() {
+    local names
+    mapfile -t names < <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$GROUPS_DIR/$1.txt")
+    if [[ $1 == nvidia ]]; then names+=(veonar-nvidia); fi
+    pacman -T "${names[@]}" || true    # fails if some are missing
+}
+
+list_groups() {
+    step "Optional groups"
+    local file name state missing total
+    for file in "$GROUPS_DIR"/*.txt; do
+        if ! head -n 1 -- "$file" | grep -q '^# Optional: '; then continue; fi
+        name=${file##*/} name=${name%.txt} state=''
+        missing=$(missing_packages "$name" | wc -l)
+        total=$(sed 's/#.*//' "$file" | grep -c '[^[:space:]]')
+        if (( ! missing )); then state=' — installed'
+        elif (( missing < total )); then state=' — partly installed'
+        fi
+        printf '  %-16s%s%s\n' "$name" "$(sed -n '1s/^# Optional: //p' "$file")" "$state"
+    done
+    info "add one with: veonar-setup add NAME"
+}
+
+# True if a startup image is older than FILE, which it should contain.
+startup_image_misses() {
+    local preset image made
+    for preset in /etc/mkinitcpio.d/*.preset; do
+        [[ -f $preset ]] || continue
+        # shellcheck source=/dev/null
+        image=$(source "$preset"; echo "${default_image:-${default_uki:-}}")
+        [[ -n $image ]] || continue
+        made=$(sudo stat -c %Y "$image" 2>/dev/null) || return 0
+        # ctime: pacman gives a file the time the package was built
+        if (( $(stat -c %Z "$1") > made )); then return 0; fi
+    done
+    return 1
+}
+
+setup_group_nvidia() {
+    local file=/etc/mkinitcpio.conf.d/nvidia.conf
+    [[ -f $file ]] || return 0
+    if (( dry_run )); then info "would check if the startup image has the driver"; return; fi
+    if ! startup_image_misses "$file"; then ok "the startup image has the driver"; return; fi
+    info "the startup image needs the driver"
+    if ! confirm "Build it again?"; then
+        warn "do this before you restart: sudo mkinitcpio -P"
+        return
+    fi
+    sudo mkinitcpio -P || die "mkinitcpio failed — do NOT restart until the errors above are fixed (then again: veonar-setup add nvidia)"
+    ok "done. Restart to use the driver"
+}
+
+# Containers without a root daemon: containerd runs as a service of the user.
+setup_group_containers() {
+    if systemctl --user is-active --quiet containerd 2>/dev/null; then ok "containers run in your account, without root"; return; fi
+    confirm "Set up containers for your account? They run without root" || return 0
+    if containerd-rootless-setuptool.sh install; then
+        ok "done. Try: nerdctl run --rm hello-world"
+    else
+        warn "containers aren't set up. After fixing the errors above: veonar-setup add containers"
+    fi
+}
+
+setup_group_virtualization() {
+    local user
+    user=$(id -un)
+    if systemctl is-enabled --quiet libvirtd.socket 2>/dev/null; then
+        ok "libvirt starts when it's needed"
+    elif confirm "Let libvirt start when it's needed?"; then
+        sudo systemctl enable --now libvirtd.socket || die "could not turn on libvirtd.socket"
+        ok "libvirt starts when it's needed now"
+    fi
+    # What the account has, not only this login
+    if id -nG "$user" | grep -qw libvirt; then
+        ok "$user may manage virtual machines (group libvirt)"
+    elif confirm "Let $user manage virtual machines without a password (group libvirt)?"; then
+        sudo usermod -aG libvirt "$user" || die "could not add $user to the group libvirt"
+        ok "done. Log out and in again for it"
+    fi
+}
+
+setup_group_gaming() { info "LACT's service is off. To use it: sudo systemctl enable --now lactd"; }
+setup_group_tailscale() { info "it's off until you want it: sudo systemctl enable --now tailscaled, then sudo tailscale up"; }
+
+add_group() {
+    local group=$1 missing how=-S
+    step "Group $group"
+    mapfile -t missing < <(missing_packages "$group")
+    if (( ${#missing[@]} )); then
+        if [[ $group == ai ]] && ! pacman -Q nvidia-utils >/dev/null 2>&1; then
+            warn "this needs an Nvidia card and the group nvidia"
+        fi
+        if [[ $group == nvidia || $group == gaming ]]; then
+            setup_multilib
+            if ! has_repo "$PACMAN_CONF" multilib; then
+                if (( ! dry_run )); then warn "$group needs [multilib], so it isn't installed"; return; fi
+            # Just turned on: pacman has to get its list, and then must upgrade as well
+            elif [[ ! -e /var/lib/pacman/sync/multilib.db ]]; then how=-Syu
+            fi
+        fi
+        info "not installed yet: ${missing[*]}"
+        if [[ $how == -Syu ]]; then info "pacman upgrades the system too, because [multilib] is new"; fi
+        confirm "Install them?" || return 0
+        if ! sudo pacman "$how" --needed -- "${missing[@]}"; then
+            warn "not installed. If pacman didn't find a file, upgrade first: veonar-upgrade"
+            return
+        fi
+    fi
+    ok "installed"
+    if declare -F "setup_group_$group" >/dev/null; then "setup_group_$group"; fi
+}
+
+if (( add )); then
+    [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
+    if (( ! ${#groups[@]} )); then list_groups; exit 0; fi
+    for group in "${groups[@]}"; do
+        # No base or terminal, and nothing with a slash in it
+        if [[ ! $group =~ ^[a-z0-9-]+$ || ! -f $GROUPS_DIR/$group.txt ]] \
+            || ! head -n 1 "$GROUPS_DIR/$group.txt" | grep -q '^# Optional: '; then
+            die "no such group: $group. The list: veonar-setup add"
+        fi
+    done
+    for group in "${groups[@]}"; do add_group "$group"; done
+    exit 0
+fi
 
 for part in "${parts[@]}"; do "part_$part"; done

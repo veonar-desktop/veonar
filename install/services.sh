@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install/services.sh — enable Veonar's services, set up user groups and rootless containers.
+# install/services.sh — enable Veonar's services, set up containers and virtual machines.
 
 # System units: enabled and started now. Units whose package isn't installed are skipped.
 # Not here on purpose: tailscaled stays disabled, the user starts it when needed.
@@ -9,7 +9,6 @@ SYSTEM_UNITS=(
     power-profiles-daemon.service
     ufw.service
     cups.socket
-    libvirtd.socket
     snapper-timeline.timer
     snapper-cleanup.timer
     grub-btrfsd.service
@@ -50,24 +49,10 @@ step_services() {
     done
     enable_unit greetd.service
 
-    # Groups
-    if getent group libvirt >/dev/null; then
-        if id -nG "$USER" | grep -qw libvirt; then
-            ok "$USER is in group libvirt"
-        else
-            run sudo usermod -aG libvirt "$USER"
-            warn "added $USER to group libvirt — takes effect after logging out and in"
-        fi
-    fi
-
-    # Rootless containerd for nerdctl (runs as the user, no root daemon)
-    if command -v containerd-rootless-setuptool.sh >/dev/null; then
-        if systemctl --user is-active --quiet containerd 2>/dev/null; then
-            ok "rootless containerd is running"
-        else
-            run containerd-rootless-setuptool.sh install
-        fi
-    else
-        info "nerdctl/rootlesskit not installed — skipped rootless containerd"
-    fi
+    # What the groups containers and virtualization need besides their packages
+    local group names
+    for group in containers virtualization; do
+        mapfile -t names < <(read_list "$VEONAR_DIR/packages/$group.txt" official)
+        if pacman -T "${names[@]}" >/dev/null 2>&1; then veonar_setup add "$group"; fi
+    done
 }
