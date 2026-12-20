@@ -17,16 +17,13 @@ Nvidia-specific files live in `nvidia/` (e.g. `nvidia/modprobe.d/nvidia.conf` â†
 | `systemd/system/grub-btrfsd.service.d/veonar.conf` | Rebuilds GRUB's snapshot menu at every boot | Covers reboots right after a pacman run |
 | `pacman.d/hooks/veonar-papirus-folders.hook` | Restores the folder color after `papirus-icon-theme` updates | Uses the bundled `bin/papirus-folders`; color is set by step `extras` |
 | `mkinitcpio.d/linux.preset` | Classic `initramfs-linux.img`, no UKI | archinstall writes a UKI-only preset; GRUB snapshot entries need the image |
-| `mkinitcpio.conf` | Empty `MODULES` (GPU modules come from drop-ins); classic `udev`-based hooks + `grub-btrfs-overlayfs` (bootable snapshots) | Nvidia modules: `nvidia/mkinitcpio.conf.d/nvidia.conf` |
-| `default/grub` | `GRUB_THEME` (poly-dark); graphical terminal | Theme files: `theme/grub/poly-dark/` |
+| `mkinitcpio.conf.d/veonar.conf` | Classic `udev`-based hooks + `grub-btrfs-overlayfs` (bootable snapshots) | Read after `/etc/mkinitcpio.conf`. Nvidia modules: `nvidia/mkinitcpio.conf.d/nvidia.conf` |
+| `default/grub.d/veonar.cfg` | `GRUB_THEME` (poly-dark) | Read after `/etc/default/grub`, so kernel options there stay. Theme files: `theme/grub/poly-dark/` |
 | `pam.d/greetd` | gnome-keyring unlocks at login | |
-| `greetd/config.toml` | Starts Veonar's login screen (`bin/veonar-greeter`, `core/greeter/`) | Falls back to tuigreet; the file says how to switch back for good |
-| `systemd/system/greetd.service.d/veonar.conf` | Plain text login on the first screen if greetd can't start | |
-| `conf.d/snapper` | `SNAPPER_CONFIGS="root home"` | |
+| `veonar/greetd.toml` | Starts Veonar's login screen (`bin/veonar-greeter`, `core/greeter/`) | Used instead of `/etc/greetd/config.toml`. Falls back to tuigreet; the file says how to switch back for good |
+| `systemd/system/greetd.service.d/veonar.conf` | Starts greetd with `/etc/veonar/greetd.toml`; plain text login on the first screen if it can't start | |
 | `snapper/configs/root`, `snapper/configs/home` | root: 20 pacman snapshots; home: timeline (24 hourly, 7 daily, 4 weekly); quotas off | Snapshots live in top-level subvolumes; rollback: `docs/snapshots.md` |
-| `snap-pac.ini` | Snapshots for `root` before/after pacman | Covers `root` only |
 | `ufw/ufw.conf` | Firewall enabled | Your own rules (`ufw/user.rules`) stay out |
-| `libvirt/libvirtd.conf` | `libvirt` group gets socket access | |
 | `modules-load.d/i2c.conf` | Loads `i2c-dev` | Needed by ddcutil |
 
 Not tracked on purpose:
@@ -43,7 +40,7 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 2. Where a program also reads an extra file, Veonar ships that one and leaves Arch's alone.
 3. For the rest, a Veonar command makes the change: once when installing, later only after asking. A package update never does it by itself.
 
-Until the packages exist, `install.sh` copies the files as described above.
+`install.sh` follows rule 2 already. It still copies the files under rule 3, until that command exists. On systems set up before, it puts the originals back for the files it no longer replaces.
 
 | File | Rule | How |
 |---|---|---|

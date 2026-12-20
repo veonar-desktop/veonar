@@ -54,8 +54,8 @@ done
 while IFS= read -r -d '' f; do
     rel=${f#"$repo/conf/"}
     case $rel in
-        README.md|default/grub|mkinitcpio.conf|mkinitcpio.d/*) continue ;;
-        conf.d/snapper|snapper/*|snap-pac.ini|systemd/system/grub-btrfsd*) continue ;;
+        README.md|default/grub.d/*|mkinitcpio.conf.d/*|mkinitcpio.d/*) continue ;;
+        snapper/*|systemd/system/grub-btrfsd*) continue ;;
     esac
     install -D -m 644 "$f" "$root/etc/$rel"
 done < <(find "$repo/conf" -type f -print0)
@@ -68,7 +68,7 @@ ln -s /usr/share/zoneinfo/UTC "$root/etc/localtime"
 dconf compile "$root/etc/dconf/db/local" "$root/etc/dconf/db/local.d"
 
 # Straight to the desktop. Only once per boot: after logging out, the login screen appears.
-cat >> "$root/etc/greetd/config.toml" <<EOF
+cat >> "$root/etc/veonar/greetd.toml" <<EOF
 
 # Live system only: log in without a password.
 [initial_session]

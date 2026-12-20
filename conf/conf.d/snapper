@@ -1,2 +1,0 @@
-# Snapper's configs, in /etc/snapper/configs/
-SNAPPER_CONFIGS="root home"

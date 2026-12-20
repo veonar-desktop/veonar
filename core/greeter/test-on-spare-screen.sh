@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tries the login screen with the real greetd, PAM and "greeter" user on a spare virtual
-# terminal. Your normal login (greetd.service, /etc/greetd) is not touched.
+# terminal. Your normal login (greetd.service, /etc/veonar) is not touched.
 #
 #   sudo core/greeter/test-on-spare-screen.sh          the login screen
 #   sudo core/greeter/test-on-spare-screen.sh --break  broken on purpose: tuigreet must appear
@@ -62,8 +62,8 @@ chmod 755 "$tmp/session"
 sed -e "s|^vt = .*|vt = $vt|" \
     -e "s|/usr/local/bin/veonar-greeter|env VEONAR_GREETER_DIR=$tmp/greeter VEONAR_GREETER_SESSION=$tmp/session $tmp/veonar-greeter|" \
     -e "s|uwsm start hyprland.desktop|$tmp/session|" \
-    "$repo/conf/greetd/config.toml" > "$tmp/config.toml"
-grep -q "$tmp/veonar-greeter" "$tmp/config.toml" || die "conf/greetd/config.toml doesn't start veonar-greeter"
+    "$repo/conf/veonar/greetd.toml" > "$tmp/config.toml"
+grep -q "$tmp/veonar-greeter" "$tmp/config.toml" || die "conf/veonar/greetd.toml doesn't start veonar-greeter"
 
 echo "Switching to the login screen on tty$vt. Back at any time: Ctrl+Alt+F$back"
 systemd-run --quiet --collect --unit="$unit" \

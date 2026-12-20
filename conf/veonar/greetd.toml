@@ -1,3 +1,5 @@
+# Veonar's login screen, read by greetd.service (systemd/system/greetd.service.d/veonar.conf).
+# greetd's own /etc/greetd/config.toml is not used.
 [terminal]
 vt = 1
 
@@ -6,7 +8,7 @@ vt = 1
 
 # Veonar's login screen (core/greeter). It falls back to tuigreet by itself; the part after
 # || is for when veonar-greeter is missing. Always use tuigreet instead:
-#   sudo sed -i 's/veonar-greeter ||/veonar-greeter --tuigreet ||/' /etc/greetd/config.toml
+#   sudo sed -i 's/veonar-greeter ||/veonar-greeter --tuigreet ||/' /etc/veonar/greetd.toml
 [default_session]
 command = "sh -c '/usr/local/bin/veonar-greeter || exec tuigreet --cmd \"uwsm start hyprland.desktop\"'"
 user = "greeter"

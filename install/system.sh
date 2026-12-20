@@ -50,6 +50,43 @@ install_cursor_theme() {
     rm -rf "$tmp"
 }
 
+# restore_original FILE SHA256...
+# Earlier versions of Veonar replaced these files of other packages; now its settings are in
+# files of its own, or not needed. Puts the saved original back, but only over a version that
+# came from Veonar (SHA256): whatever the user changed since stays.
+restore_original() {
+    local file=$1 backup=$1.veonar-bak sum known ours=0
+    shift
+    [[ -f $file && -f $backup ]] || return 0
+    sum=$(sha256sum < "$file"); sum=${sum%% *}
+    for known in "$@"; do
+        if [[ $sum == "$known" ]]; then ours=1; fi
+    done
+    if (( ! ours )); then
+        warn "$file was changed after Veonar installed it — left alone (the original: $backup)"
+        return 0
+    fi
+    run sudo mv -f "$backup" "$file"
+    CHANGED_FILES+=("$file")
+    if [[ ${DRY_RUN:-0} -eq 1 ]]; then info "would put back the original $file"; else ok "put back the original $file"; fi
+}
+
+restore_originals() {
+    restore_original /etc/mkinitcpio.conf \
+        90b9a67eb466ed2186e3fb6ffa4a2193df3b7d1f3fc4e401faf72f13a5370249 \
+        3c4e302bf6d266892df7c55007382c6fdde95bb2028cd0a6ce43405e4ce21958
+    restore_original /etc/default/grub \
+        f08ea9544711a589e8aa977b84bb969b2a0a79d9e212803722d150c3ebd68f1b
+    restore_original /etc/greetd/config.toml \
+        7b26dded6ebabff0401238f42cf26593931067afbba049f8f4fce0d0d6c95e77
+    restore_original /etc/snap-pac.ini \
+        31207e4f46e1f79364319be9804605d7bfbd13a8088617c76fda703988fc2eda \
+        bf95da09a793bc4dee72fe23000864c873c889d5a62f1c56f76e7c37be4bb375
+    restore_original /etc/libvirt/libvirtd.conf \
+        ac357e8f2bbcad611cc2ae49cd7203e6348fe4df3f6d1ac5f677ae53c510f6ac \
+        8684249a387cb9da9e2407eb2c7a8d593af8c50cbb3d7ce091a1369927b23193
+}
+
 # Let greetd read its config before it goes into /etc: if greetd rejects the file, there is
 # no login screen at the next boot. No screen (vt none) and an impossible socket path, so
 # greetd stops right after reading it.
@@ -73,6 +110,8 @@ install_greeter() {
         install_system_file "$VEONAR_DIR/core/greeter/$f" "/usr/share/veonar/greeter/$f"
     done
     install_system_file "$VEONAR_DIR/bin/veonar-greeter" /usr/local/bin/veonar-greeter 755
+    # Before the drop-in for greetd.service, which names it
+    install_system_file "$VEONAR_DIR/conf/veonar/greetd.toml" /etc/veonar/greetd.toml
     if (( ${PERSONAL:-0} )) && [[ -f $PERSONAL_DIR/greeter.lua ]]; then
         install_system_file "$PERSONAL_DIR/greeter.lua" /etc/veonar/greeter.lua
     fi
@@ -202,7 +241,7 @@ step_system() {
         warn "snapper not installed or root is not btrfs — skipping snapper configs"
     fi
 
-    check_greetd_config "$VEONAR_DIR/conf/greetd/config.toml"
+    check_greetd_config "$VEONAR_DIR/conf/veonar/greetd.toml"
     ensure_keyboard
     install_greeter
 
@@ -211,10 +250,10 @@ step_system() {
     while IFS= read -r -d '' f; do
         rel=${f#"$VEONAR_DIR/conf/"}
         [[ $rel == README.md ]] && continue
-        # mkinitcpio.conf uses the grub-btrfs-overlayfs hook: never install it without
+        # Veonar's hooks include grub-btrfs-overlayfs: never install it without
         # grub-btrfs, or the next kernel update fails to build the initramfs.
-        if [[ $rel == mkinitcpio.conf ]] && ! pacman -Q grub-btrfs >/dev/null 2>&1; then
-            warn "skipping /etc/mkinitcpio.conf: it needs grub-btrfs, which is not installed (run step 'packages' first)"
+        if [[ $rel == mkinitcpio.conf.d/veonar.conf ]] && ! pacman -Q grub-btrfs >/dev/null 2>&1; then
+            warn "skipping /etc/mkinitcpio.conf.d/veonar.conf: it needs grub-btrfs, which is not installed (run step 'packages' first)"
             continue
         fi
         [[ $rel == snapper/configs/* && ! -d /etc/snapper/configs && ${DRY_RUN:-0} -eq 0 ]] && continue
@@ -222,6 +261,9 @@ step_system() {
         [[ $rel == snapper/configs/* ]] && mode=640
         install_system_file "$f" "/etc/$rel" "$mode"
     done < <(find "$VEONAR_DIR/conf" -type f -print0 | sort -z)
+
+    # Only now that Veonar's own files are in place
+    restore_originals
 
     # nvidia/<path> → /etc/<path>, only on systems with the Nvidia driver
     if pacman -Q nvidia-utils >/dev/null 2>&1; then
@@ -284,11 +326,14 @@ step_system() {
 
     # The preset decides which images exist (initramfs-linux.img), and GRUB lists those.
     ensure_grub_linux_entry
-    if changed /etc/default/grub || changed /boot/grub/themes/poly-dark || changed '/etc/mkinitcpio.d/*' \
+    if changed '/etc/default/grub*' || changed /boot/grub/themes/poly-dark || changed '/etc/mkinitcpio.d/*' \
         || changed '/etc/grub.d/*'; then
         run sudo grub-mkconfig -o /boot/grub/grub.cfg
         if (( ! DRY_RUN )) && ! sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg; then
             die "GRUB has no entry for the kernel — do NOT reboot until this is fixed"
+        fi
+        if (( ! DRY_RUN )) && ! sudo grep -q 'themes/poly-dark' /boot/grub/grub.cfg; then
+            warn "GRUB's menu has no theme: it didn't read /etc/default/grub.d/veonar.cfg (starting up works anyway)"
         fi
     else
         ok "GRUB config: nothing to rebuild"
