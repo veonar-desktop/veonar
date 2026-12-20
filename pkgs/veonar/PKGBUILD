@@ -34,8 +34,9 @@ check() {
     local p
     diff <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' packages/desktop.txt | sort -u) \
          <(for p in veonar veonar-core veonar-theme; do
-               # A new shell: nothing from this file gets mixed in
-               startdir="$PWD/pkgs/$p" bash -c 'source "$startdir/PKGBUILD"; printf "%s\n" "${depends[@]}"'
+               # A new shell: nothing from this file gets mixed in. With env, because makepkg
+               # doesn't let this one change startdir.
+               env startdir="$PWD/pkgs/$p" bash -c 'source "$startdir/PKGBUILD"; printf "%s\n" "${depends[@]}"'
            done | grep -v '^veonar-' | sort -u)
 }
 
