@@ -1,55 +1,385 @@
-#!/usr/bin/env bash
-# veonar-install — install Veonar from the live system. Exists only on the ISO.
-#
-# 1. archinstall with Veonar's choices filled in (archinstall.json); you pick the disk,
-#    the user and the passwords.
-# 2. Right before archinstall offers to reboot, plugin.py installs Veonar's packages there.
-# 3. After the reboot: first-login.sh starts veonar-setup install when the user logs in, which
-#    asks the remaining questions.
-set -euo pipefail
-share=/usr/share/veonar/install
-result=/run/veonar-install/result
+#!/usr/bin/env python3
+"""veonar-install — installs Veonar from the live system, in one step. Exists only on the ISO.
 
-finish() { echo; read -rp "Press Enter to close. " _ || true; exit "$1"; }
-die() { printf '\nerror: %s\n' "$*" >&2; finish 1; }
+One menu asks everything: the disk, keyboard, language, timezone, computer name, account and
+the optional groups. After one summary the disk is erased, and Arch and Veonar are installed
+together. After the restart comes the login screen; nothing is asked any more.
 
-[[ -e /etc/veonar/live ]] || die "this only runs on the Veonar live system"
-if (( EUID != 0 )); then exec sudo "$0" "$@"; fi
+Built on archinstall's library: the same screens, and its installer. What Veonar decides is
+fixed here: btrfs on the whole disk, GRUB, the kernel linux, NetworkManager, swap in zram.
 
-if ! ping -c1 -W5 archlinux.org >/dev/null 2>&1; then
-    die "no internet connection. Connect first (network icon in the bar, or: nmtui), then try again."
-fi
+  veonar-install          the installer
+  veonar-install --check  only loads everything and builds the menu: the ISO build runs this
+"""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 
-cat <<'EOF'
+from archinstall.lib.authentication.authentication_handler import AuthenticationHandler
+from archinstall.lib.disk.device_handler import device_handler
+from archinstall.lib.disk.filesystem import FilesystemHandler
+from archinstall.lib.general.general_menu import select_hostname, select_timezone
+from archinstall.lib.installer import Installer
+from archinstall.lib.locale.locale_menu import select_kb_layout, select_locale_lang
+from archinstall.lib.locale.utils import set_kb_layout
+from archinstall.lib.menu.abstract_menu import AbstractMenu, SpecialMenuKey
+from archinstall.lib.menu.helpers import Confirmation, Input, Notify, Selection
+from archinstall.lib.menu.util import delayed_warning, get_password
+from archinstall.lib.models.application import ZramAlgorithm
+from archinstall.lib.models.authentication import AuthenticationConfiguration
+from archinstall.lib.models.bootloader import Bootloader
+from archinstall.lib.models.device import (
+	BtrfsMountOption,
+	DeviceModification,
+	DiskLayoutConfiguration,
+	DiskLayoutType,
+	FilesystemType,
+	ModificationStatus,
+	PartitionFlag,
+	PartitionModification,
+	PartitionType,
+	Size,
+	SubvolumeModification,
+	Unit,
+)
+from archinstall.lib.models.locale import LocaleConfiguration
+from archinstall.lib.models.network import NetworkConfiguration, NicType
+from archinstall.lib.models.pacman import PacmanConfiguration
+from archinstall.lib.models.users import User
+from archinstall.lib.network.network_handler import install_network_config
+from archinstall.tui.components import tui
+from archinstall.tui.menu_item import MenuItem, MenuItemGroup
+from archinstall.tui.result import ResultType
 
-  Install Veonar
-  ==============
+# Veonar's files in the live system. The ISO build points this to the repository for --check.
+REPO = Path(os.environ.get('VEONAR_REPO', '/home/live/veonar'))
+GROUPS = REPO / 'packages'
+MAIN_KEY = '4F98A6FA852946147257CFEED2FA34F00591F225'      # as in keys/README.md
+INCLUDE = 'Include = /etc/pacman.d/veonar*.conf'          # as in bin/veonar-setup
+NETWORKS = Path('/etc/NetworkManager/system-connections')
+TARGET = Path('/mnt')
+START_LINE = 'curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh | bash'
 
-  archinstall opens next. Veonar's choices are already filled in.
-  These are left for you:
 
-    Disk configuration   Partitioning > best-effort > your disk > btrfs
-                         subvolumes: yes, compression: yes
-    Authentication       a user with sudo rights
-    Timezone             yours
+# ---- the optional groups ------------------------------------------------------------
+def optional_groups() -> dict[str, str]:
+	"""name -> what it is, from the first line of each list"""
+	groups = {}
+	for file in sorted(GROUPS.glob('*.txt')):
+		first = file.read_text().splitlines()[0]
+		if first.startswith('# Optional: '):
+			groups[file.stem] = first.removeprefix('# Optional: ')
+	return groups
 
-  Optional: hostname, keyboard layout, disk encryption.
-  Leave "Btrfs snapshots" empty: Veonar sets those up itself.
 
-  The disk you pick will be ERASED, but only after archinstall
-  has shown you a summary and you have confirmed it.
+def has_nvidia_card() -> bool:
+	return any(p.read_text().strip() == '0x10de' for p in Path('/sys/bus/pci/devices').glob('*/vendor'))
 
-  At the end, Veonar's packages are downloaded: several GB.
 
-EOF
-read -rp "  Press Enter to start, Ctrl+C to cancel. " _
-[[ -d /sys/firmware/efi ]] || echo "  Note: booted in legacy BIOS mode. Veonar is only tested with UEFI."
+# ---- the disk: Veonar's fixed layout ------------------------------------------------
+def disk_layout(device) -> DiskLayoutConfiguration:
+	"""The whole disk: 1 GiB to start from, the rest btrfs with subvolumes and compression.
+	Snapshots get subvolumes of their own later, from veonar-setup."""
+	info = device.device_info
+	sector = info.sector_size
+	modification = DeviceModification(device, wipe=True)
+	available = info.total_size
+	if device_handler.partition_table.is_gpt():
+		available = available.gpt_end()
+	available = available.align()
 
-rm -rf "${result%/*}"
-archinstall --config "$share/archinstall.json" --plugin "$share/plugin.py" \
-    --skip-version-check --skip-wifi-check || die "archinstall failed. Log: /var/log/archinstall/install.log"
+	boot = PartitionModification(
+		status=ModificationStatus.CREATE,
+		type=PartitionType.PRIMARY,
+		start=Size(1, Unit.MiB, sector),
+		length=Size(1, Unit.GiB, sector),
+		mountpoint=Path('/boot'),
+		fs_type=FilesystemType.FAT32,
+		flags=[PartitionFlag.BOOT, PartitionFlag.ESP] if device_handler.partition_table.is_gpt() else [PartitionFlag.BOOT],
+	)
+	root_start = boot.start + boot.length
+	root = PartitionModification(
+		status=ModificationStatus.CREATE,
+		type=PartitionType.PRIMARY,
+		start=root_start,
+		length=available - root_start,
+		mountpoint=None,
+		fs_type=FilesystemType.BTRFS,
+		mount_options=[BtrfsMountOption.compress.value],
+	)
+	root.btrfs_subvols = [
+		SubvolumeModification(Path('@'), Path('/')),
+		SubvolumeModification(Path('@home'), Path('/home')),
+		SubvolumeModification(Path('@log'), Path('/var/log')),
+		SubvolumeModification(Path('@pkg'), Path('/var/cache/pacman/pkg')),
+	]
+	modification.add_partition(boot)
+	modification.add_partition(root)
+	return DiskLayoutConfiguration(config_type=DiskLayoutType.Default, device_modifications=[modification])
 
-[[ -s $result ]] || die "nothing was installed, or Veonar's step didn't run."
-echo
-cat "$result"
-finish 0
+
+def describe_disk(device) -> str:
+	info = device.device_info
+	return f'{info.path}  {info.total_size.format_highest()}  {info.model}'
+
+
+# ---- the menu -------------------------------------------------------------------------
+class VeonarMenu(AbstractMenu[None]):
+	def __init__(self, choices: SimpleNamespace) -> None:
+		self._choices = choices
+		self._group_names = optional_groups()
+		items = [
+			MenuItem('Disk', action=self._select_disk, preview_action=self._prev_disk, mandatory=True, key='disk'),
+			MenuItem('Keyboard', action=self._select_keyboard, preview_action=self._prev_keyboard, key='keyboard'),
+			MenuItem('Language', action=self._select_language, preview_action=self._prev_simple, key='language'),
+			MenuItem('Timezone', action=select_timezone, preview_action=self._prev_simple, key='timezone'),
+			MenuItem('Computer name', action=select_hostname, preview_action=self._prev_simple, key='hostname'),
+			MenuItem('Account', action=self._select_account, preview_action=self._prev_account, mandatory=True, key='account'),
+			MenuItem('Optional groups', action=self._select_groups, preview_action=self._prev_groups, key='groups'),
+			MenuItem('', read_only=True),
+			MenuItem('Install', preview_action=self._prev_install, key=SpecialMenuKey.INSTALL.value),
+			MenuItem('Abort', key=SpecialMenuKey.ABORT.value),
+		]
+		group = MenuItemGroup(items, sort_items=False, checkmarks=True)
+		super().__init__(group, config=choices, title='Install Veonar')
+
+	# What is still missing; empty when it can be installed
+	def missing(self) -> list[str]:
+		out = []
+		if self._choices.disk is None:
+			out.append('Disk: which one Veonar goes on')
+		if self._choices.account is None:
+			out.append('Account: your name and password')
+		return out
+
+	def is_config_valid(self) -> bool:
+		return not self.missing()
+
+	async def _select_disk(self, preset):
+		devices = [d for d in device_handler.devices if not d.device_info.read_only]
+		if not devices:
+			await Notify('No disk found to install on.').show()
+			return preset
+
+		def preview(item: MenuItem) -> str | None:
+			parts = item.value.partition_infos
+			text = 'Everything on it will be ERASED.\n'
+			if parts:
+				text += '\nOn it now:\n' + '\n'.join(f'  {p.path}  {p.fs_type.value if p.fs_type else "-"}  {p.length.format_highest()}' for p in parts)
+			return text
+
+		group = MenuItemGroup([MenuItem(describe_disk(d), value=d, preview_action=preview) for d in devices], sort_items=False)
+		if preset is not None:
+			group.set_focus_by_value(preset)
+		result = await Selection(group, header='Which disk? Veonar uses all of it.', allow_skip=True, preview_location='bottom').show()
+		return result.get_value() if result.type_ == ResultType.Selection else preset
+
+	def _prev_disk(self, item: MenuItem) -> str | None:
+		if item.value is None:
+			return 'Veonar takes the whole disk: btrfs with snapshots, and GRUB to start.\nEverything on it is erased.'
+		return f'{describe_disk(item.value)}\n\nEverything on it will be erased.\nbtrfs with snapshots, GRUB to start.'
+
+	async def _select_keyboard(self, preset):
+		layout = await select_kb_layout(preset['layout'])
+		if layout and layout != preset['layout']:
+			set_kb_layout(layout)    # so the password is typed with it, too
+		result = await Confirmation(
+			header='Swap Caps Lock and Escape?\nVeonar does this by default: Escape is used a lot, in Neovim for example.',
+			allow_skip=False,
+			preset=preset['caps'],
+		).show()
+		return {'layout': layout or preset['layout'], 'caps': result.item() == MenuItem.yes()}
+
+	def _prev_keyboard(self, item: MenuItem) -> str | None:
+		value = item.value
+		return f'Layout: {value["layout"]}\nCaps Lock and Escape: {"swapped" if value["caps"] else "as they are"}'
+
+	async def _select_language(self, preset):
+		return await select_locale_lang(preset) or preset
+
+	def _prev_simple(self, item: MenuItem) -> str | None:
+		return str(item.value) if item.value else None
+
+	async def _select_account(self, preset):
+		def check(name: str | None) -> str | None:
+			import re
+			if name and re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}', name) and name != 'root':
+				return None
+			return 'Small letters, numbers, - and _; starting with a letter'
+
+		result = await Input('Your user name', allow_skip=True, validator_callback=check,
+			default_value=preset.username if preset else None).show()
+		if result.type_ != ResultType.Selection or not result.get_value():
+			return preset
+		name = result.get_value()
+		password = await get_password(header=f'Password for {name}\nAlso used for sudo, and to unlock the screen.', allow_skip=True)
+		if not password:
+			return preset
+		return User(name, password, sudo=True)
+
+	def _prev_account(self, item: MenuItem) -> str | None:
+		if item.value is None:
+			return 'An account with sudo rights. root gets no password of its own.'
+		return f'{item.value.username}, with sudo rights\nPassword: {item.value.password.hidden()}'
+
+	async def _select_groups(self, preset):
+		items = [MenuItem(f'{name:16}{text}', value=name) for name, text in self._group_names.items()]
+		group = MenuItemGroup(items, sort_items=False)
+		group.set_selected_by_value(preset)
+		result = await Selection(group, header='Optional groups: Space ticks, Enter takes them.\nThe apps, terminal tools, development tools, snapshots and the firewall always come.\nLater: veonar-setup add', allow_skip=True, multi=True).show()
+		if result.type_ == ResultType.Selection:
+			return result.get_values()
+		return preset
+
+	def _prev_groups(self, item: MenuItem) -> str | None:
+		chosen = item.value or []
+		text = 'Always: system, apps, terminal, dev, boot, firewall\n'
+		text += 'Chosen: ' + (', '.join(chosen) if chosen else 'none')
+		if 'ai' in chosen and 'nvidia' not in chosen:
+			text += '\n\nai needs an Nvidia card and the group nvidia.'
+		return text
+
+	def _prev_install(self, item: MenuItem) -> str | None:
+		missing = self.missing()
+		if missing:
+			return 'Still needed:\n' + '\n'.join(f'  {m}' for m in missing)
+		return summary(self._choices)
+
+
+def summary(c: SimpleNamespace) -> str:
+	return '\n'.join([
+		f'Disk:           {describe_disk(c.disk)}  (ERASED)',
+		f'Keyboard:       {c.keyboard["layout"]}, Caps Lock and Escape {"swapped" if c.keyboard["caps"] else "as they are"}',
+		f'Language:       {c.language}',
+		f'Timezone:       {c.timezone}',
+		f'Computer name:  {c.hostname}',
+		f'Account:        {c.account.username}, with sudo',
+		f'Groups:         system apps terminal dev boot firewall {" ".join(c.groups)}',
+		'Fixed:          btrfs with snapshots, GRUB, kernel linux, NetworkManager, swap in zram',
+	])
+
+
+# ---- installing -------------------------------------------------------------------------
+def chroot(*command: str) -> None:
+	"""Runs a command in the new system; its progress shows on the screen."""
+	subprocess.run(['arch-chroot', str(TARGET), *command], check=True)
+
+
+def pacman_conf(text: str) -> str:
+	"""Veonar's repository before the first one, and [multilib], as veonar-setup does it."""
+	out, added, in_multilib = [], False, False
+	for line in text.splitlines():
+		bare = line.strip()
+		if not added and bare.startswith('[') and bare != '[options]':
+			out += ["# Veonar's package repository (added by veonar-setup)", INCLUDE, '']
+			added = True
+		if bare.startswith('#') and bare.lstrip('#').strip() == '[multilib]':
+			out.append('[multilib]')
+			in_multilib = True
+			continue
+		if in_multilib and bare.startswith('#') and bare.lstrip('#').strip().startswith('Include'):
+			line, in_multilib = bare.lstrip('#').strip(), False
+		out.append(line)
+	return '\n'.join(out) + '\n'
+
+
+def install_veonar(c: SimpleNamespace) -> None:
+	"""Key and repository, then veonar-setup does the rest inside the new system."""
+	print('\n==> Veonar: packages and settings. This downloads several GB.\n', flush=True)
+	shutil.copyfile(REPO / 'keys/veonar.asc', TARGET / 'root/veonar.asc')
+	chroot('pacman-key', '--add', '/root/veonar.asc')
+	chroot('pacman-key', '--lsign-key', MAIN_KEY)
+	(TARGET / 'root/veonar.asc').unlink()
+
+	conf = TARGET / 'etc/pacman.conf'
+	if INCLUDE not in conf.read_text():
+		conf.write_text(pacman_conf(conf.read_text()))
+	shutil.copyfile('/etc/pacman.d/veonar.conf', TARGET / 'etc/pacman.d/veonar.conf')
+	chroot('pacman', '-Syu', '--noconfirm', '--needed', '--overwrite', 'etc/pacman.d/veonar.conf',
+		'veonar-keyring', 'veonar-conf')
+	chroot('veonar-setup', 'install', '--new-system', c.account.username,
+		'--with', ','.join(c.groups), '--caps', 'yes' if c.keyboard['caps'] else 'no')
+
+
+def copy_networks() -> int:
+	"""Wi-Fi connections from the live session, so the first start is online."""
+	dest = TARGET / 'etc/NetworkManager/system-connections'
+	count = 0
+	for f in NETWORKS.glob('*.nmconnection'):
+		dest.mkdir(parents=True, exist_ok=True)
+		shutil.copyfile(f, dest / f.name)
+		(dest / f.name).chmod(0o600)
+		count += 1
+	return count
+
+
+def install(c: SimpleNamespace) -> None:
+	disk_config = disk_layout(c.disk)
+	locale = LocaleConfiguration(c.keyboard['layout'], c.language, 'UTF-8')
+	auth = AuthenticationConfiguration(users=[c.account])
+
+	print(f'\n{summary(c)}\n')
+	delayed_warning(f'Erasing {c.disk.device_info.path} in ')
+	FilesystemHandler(disk_config).perform_filesystem_operations()
+
+	with Installer(TARGET, disk_config, kernels=['linux']) as installation:
+		installation.mount_ordered_layout()
+		installation.sanity_check()
+		installation.minimal_installation(hostname=c.hostname, locale_config=locale, pacman_config=PacmanConfiguration())
+		installation.setup_swap(algo=ZramAlgorithm.ZSTD)
+		installation.add_bootloader(Bootloader.Grub, uki_enabled=False, bootloader_removable=True)
+		install_network_config(NetworkConfiguration(NicType.NM), installation)
+		installation.create_users([c.account])
+		AuthenticationHandler().setup_auth(installation, auth, c.hostname)
+		installation.set_timezone(c.timezone)
+		installation.activate_time_synchronization()
+		installation.genfstab()
+
+		networks = copy_networks()
+		try:
+			install_veonar(c)
+		except (OSError, subprocess.CalledProcessError) as err:
+			print(f'\nArch is installed, but Veonar is NOT: {err}')
+			print(f'Restart without the USB stick, log in as {c.account.username} and run:\n  {START_LINE}\n')
+			return
+
+	print(f'\nVeonar is installed. Restart without the USB stick, and log in as {c.account.username}.')
+	if networks:
+		print(f'Your {networks} saved network connection(s) came along.')
+
+
+def main() -> int:
+	if not Path('/etc/veonar/live').exists() and '--check' not in sys.argv:
+		print('veonar-install only runs on the Veonar live system.', file=sys.stderr)
+		return 1
+	if os.geteuid() != 0 and '--check' not in sys.argv:
+		os.execvp('sudo', ['sudo', sys.executable, *sys.argv])
+
+	choices = SimpleNamespace(
+		disk=None,
+		keyboard={'layout': LocaleConfiguration.default().kb_layout, 'caps': True},
+		language='en_US.UTF-8',
+		timezone='UTC',
+		hostname='veonar',
+		account=None,
+		groups=['nvidia'] if has_nvidia_card() and 'nvidia' in optional_groups() else [],
+	)
+	menu = VeonarMenu(choices)
+	if '--check' in sys.argv:
+		# Everything is loaded and the menu built: archinstall's library still fits
+		assert menu.missing() and optional_groups(), 'no menu, or no groups'
+		print('veonar-install: ok')
+		return 0
+
+	if tui.run(menu) is None:
+		print('Nothing was changed.')
+		return 0
+	install(choices)
+	return 0
+
+
+if __name__ == '__main__':
+	sys.exit(main())

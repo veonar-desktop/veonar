@@ -36,6 +36,12 @@ pacman-key --init
 pacman-key --add /veonar/keys/veonar.asc
 pacman-key --lsign-key 4F98A6FA852946147257CFEED2FA34F00591F225
 
+echo "==> Installer"
+# veonar-install is built on archinstall's library, which changes between versions: stop here
+# if it no longer fits the archinstall the ISO gets.
+pacman -S --noconfirm --needed archinstall
+VEONAR_REPO=/veonar python3 /veonar/iso/live/veonar-install --check
+
 echo "==> ISO"
 mkdir /work/iso
 mkarchiso -v -w /work/tmp -o /work/iso /work/profile

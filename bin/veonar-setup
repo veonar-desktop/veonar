@@ -5,6 +5,10 @@
 #   veonar-setup install            install Veonar: choose groups, then everything is installed
 #                                   and set up. install.sh adds the repository and starts this
 #     --with GROUP,GROUP            the optional groups, without the list to choose from
+#     --new-system USER             for veonar-install, inside the system it is installing: as
+#                                   root, without questions, for the account USER
+#     --caps yes|no                 with --new-system: swap Caps Lock and Escape
+#   veonar-setup first-login        what needs the account logged in: started once by itself
 #   veonar-setup [PART...]          check these parts, or all of them, and offer what is missing
 #   veonar-setup add [GROUP...]     install groups of packages and set them up, or list them
 #   veonar-setup --testing on|off   also use veonar-testing, where new packages come first
@@ -45,11 +49,11 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 ALL_PARTS=(pacman snapshots login firewall startup keyboard locale services home code)
 dry_run=0 yes=0 testing='' parts=() add=0 choices=0 groups=() install=0 with=''
-with_set=0
+with_set=0 new_system=0 account='' caps=yes first_login=0
 while (( $# )); do
     case $1 in
         --dry-run) dry_run=1 ;;
@@ -60,10 +64,13 @@ while (( $# )); do
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
             shift ;;
         --with)    with=${2:-}; with_set=1; shift ;;
+        --new-system) new_system=1 yes=1 account=${2:?--new-system needs the account}; shift ;;
+        --caps)    caps=${2:-}; [[ $caps == yes || $caps == no ]] || die "--caps needs yes or no"; shift ;;
         -h|--help) usage; exit 0 ;;
         -*)        usage >&2; die "unknown option: $1" ;;
         add)       add=1 ;;
         install)   install=1 ;;
+        first-login) first_login=1 ;;
         pacman|snapshots|login|firewall|startup|keyboard|locale|services|home|code)
             # After "add" it's a group: there is a firewall of both kinds
             if (( add )); then groups+=("$1"); shift; continue; fi
@@ -74,7 +81,22 @@ while (( $# )); do
     esac
     shift
 done
-[[ $EUID -ne 0 ]] || die "run this as your normal user, it uses sudo when needed"
+if (( new_system )); then
+    # Inside the new system, which isn't running yet: as root, no sudo, nothing started now
+    [[ $EUID -eq 0 ]] || die "--new-system runs as root, in the new system"
+    (( install )) || die "--new-system is for: veonar-setup install"
+    getent passwd "$account" >/dev/null || die "no such account: $account"
+    sudo() { "$@"; }
+else
+    [[ $EUID -ne 0 ]] || die "run this as your normal user, it uses sudo when needed"
+fi
+# Only what can be done before the first start: enable services, don't start them
+now=--now
+if (( new_system )); then now=''; fi
+# The account it is for
+user_name() { if (( new_system )); then echo "$account"; else id -un; fi; }
+# Without a running system there is no D-Bus for snapper to talk to
+snapper() { if (( new_system )); then command snapper --no-dbus "$@"; else command snapper "$@"; fi; }
 
 # confirm QUESTION — yes is the default. A dry-run never asks, and never changes anything.
 confirm() {
@@ -294,7 +316,7 @@ separate_subvolume() {
         backup /etc/fstab
         printf 'UUID=%s  %s  btrfs  %s,subvol=/%s  0 0\n' "$uuid" "$dir" "$opts" "$subvol" \
             | sudo tee -a /etc/fstab >/dev/null
-        sudo systemctl daemon-reload
+        if (( ! new_system )); then sudo systemctl daemon-reload; fi
     fi
     sudo mount "$dir" || die "could not mount $dir — check the last line of /etc/fstab (backup: /etc/fstab.veonar-bak)"
     sudo chmod 750 "$dir"
@@ -387,11 +409,13 @@ part_firewall() {
     info "ufw blocks connections from outside, and lets everything out"
     if systemctl is-active --quiet sshd; then warn "that includes SSH, which runs here. To allow it: sudo ufw allow ssh"; fi
     confirm "Turn the firewall on?" || return 0
-    if sudo ufw --force enable; then ok "ufw is on now"; return; fi
+    # ufw would change the firewall of the system this runs in, not the new one
+    if (( ! new_system )) && sudo ufw --force enable; then ok "ufw is on now"; return; fi
 
     # E.g. after a kernel update: the running kernel's modules are gone until the restart.
     sudo sed -i 's/^ENABLED=.*/ENABLED=yes/' "$conf"
     grep -qx 'ENABLED=yes' "$conf" || die "could not turn ufw on in $conf"
+    if (( new_system )); then ok "ufw is on from the first start"; return; fi
     warn "ufw can't start right now, it starts with the next restart"
 }
 
@@ -448,9 +472,42 @@ part_startup() {
 # vconsole NAME — one value from /etc/vconsole.conf, where localectl keeps them
 vconsole() { sed -n "s/^$1=//p" /etc/vconsole.conf 2>/dev/null | tail -n 1 | tr -d "\"'"; }
 
+# keyboard_files KEYMAP CAPS — what localectl writes, without it: the new system isn't running.
+# The desktop's layout from systemd's own list of matching ones.
+keyboard_files() {
+    local keymap=$1 caps=$2 layout=us model='' variant='' options='' row
+    row=$(awk -v k="$keymap" '$1 == k { print $2, $3, $4, $5; exit }' /usr/share/systemd/kbd-model-map 2>/dev/null) || true
+    if [[ -n $row ]]; then read -r layout model variant options <<< "$row"; fi
+    [[ $model == - ]] && model=''; [[ $variant == - ]] && variant=''; [[ $options == - ]] && options=''
+    if [[ $caps == yes ]]; then options=${options:+$options,}caps:swapescape; fi
+    {
+        echo "KEYMAP=$keymap"
+        echo "XKBLAYOUT=$layout"
+        if [[ -n $model ]]; then echo "XKBMODEL=$model"; fi
+        if [[ -n $variant ]]; then echo "XKBVARIANT=$variant"; fi
+        if [[ -n $options ]]; then echo "XKBOPTIONS=$options"; fi
+    } > "$tmp/vconsole.conf"
+    install -m 644 "$tmp/vconsole.conf" /etc/vconsole.conf
+    mkdir -p /etc/X11/xorg.conf.d
+    {
+        echo '# Written by veonar-setup, as localectl would. Change it with: localectl set-x11-keymap'
+        echo 'Section "InputClass"'
+        echo '        Identifier "system-keyboard"'
+        echo '        MatchIsKeyboard "on"'
+        echo "        Option \"XkbLayout\" \"$layout\""
+        if [[ -n $model ]]; then echo "        Option \"XkbModel\" \"$model\""; fi
+        if [[ -n $variant ]]; then echo "        Option \"XkbVariant\" \"$variant\""; fi
+        if [[ -n $options ]]; then echo "        Option \"XkbOptions\" \"$options\""; fi
+        echo 'EndSection'
+    } > /etc/X11/xorg.conf.d/00-keyboard.conf
+    install -D -m 644 /dev/null /etc/veonar/keyboard-chosen
+    ok "layout $layout${options:+ ($options)}"
+}
+
 part_keyboard() {
     step "Keyboard"
     local marker=/etc/veonar/keyboard-chosen keymap layout options
+    if (( new_system )); then keyboard_files "$(vconsole KEYMAP | grep . || echo us)" "$caps"; return; fi
     # archinstall only sets the console's layout. localectl finds the matching one.
     keymap=$(vconsole KEYMAP)
     if [[ -z $(vconsole XKBLAYOUT) && -n $keymap ]]; then
@@ -509,6 +566,22 @@ part_services() {
     if (( ${#others[@]} )); then sudo systemctl disable "${others[@]}" || die "could not turn off ${others[*]}"; fi
     sudo systemctl enable greetd.service || die "could not turn on greetd"
     ok "done, from the next start on"
+}
+
+# first-login: what needs the account logged in. The new system's installation leaves a list
+# of it; veonar-first-login.service (a service of every account) starts this when it's there.
+FIRST_LOGIN_LIST=${XDG_CONFIG_HOME:-$HOME/.config}/veonar/first-login
+
+run_first_login() {
+    local group
+    [[ -f $FIRST_LOGIN_LIST ]] || { ok "nothing left from the installation"; return; }
+    yes=1
+    while read -r group; do
+        [[ -n $group ]] || continue
+        step "Group $group"
+        if declare -F "setup_group_$group" >/dev/null; then "setup_group_$group" || warn "group $group isn't set up. Later: veonar-setup add $group"; fi
+    done < "$FIRST_LOGIN_LIST"
+    rm -f "$FIRST_LOGIN_LIST"
 }
 
 # ---- home folder --------------------------------------------------------------------
@@ -801,11 +874,13 @@ turn_on() {
     done
     if (( ! ${#off[@]} )); then ok "$what: on"; return; fi
     confirm "Turn on $what? (${off[*]})" || return 0
-    if sudo systemctl enable --now "${off[@]}"; then ok "$what: on now"; else warn "$what: not turned on"; fi
+    # $now is empty for a new system: it isn't running yet
+    # shellcheck disable=SC2086
+    if sudo systemctl enable $now "${off[@]}"; then ok "$what: on"; else warn "$what: not turned on"; fi
 }
 
 setup_group_apps() { turn_on "printing" cups.socket; }
-setup_group_dev() { part_code; }
+setup_group_dev() { if (( ! new_system )); then part_code; fi; }
 setup_group_firewall() { turn_on "the firewall's service" ufw.service; part_firewall; }
 
 # vi and vim start Neovim. In /usr/local/bin, which pacman never touches.
@@ -822,14 +897,15 @@ editor_links() {
 }
 
 setup_group_terminal() {
-    part_home
+    # In a new system, the account's files come afterwards, as that account
+    if (( ! new_system )); then part_home; fi
     editor_links
     step "Shell"
     local user shell
-    user=$(id -un) shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+    user=$(user_name) shell=$(getent passwd "$(user_name)" | cut -d: -f7)
     if [[ $shell == */zsh ]]; then ok "zsh is your shell"; return; fi
-    confirm "Make zsh your shell? Now it's $shell" || return 0
-    sudo chsh -s /usr/bin/zsh "$user" || die "could not change your shell"
+    confirm "Make zsh the shell of $user? Now it's $shell" || return 0
+    sudo chsh -s /usr/bin/zsh "$user" >/dev/null || die "could not change the shell of $user"
     ok "done, from the next login on"
 }
 
@@ -847,6 +923,15 @@ setup_group_boot() {
 
 # Containers without a root daemon: containerd runs as a service of the user.
 setup_group_containers() {
+    # It needs the account logged in: done at its first login (run_first_login)
+    if (( new_system )); then
+        local list
+        list=$(getent passwd "$account" | cut -d: -f6)/.config/veonar/first-login
+        runuser -u "$account" -- mkdir -p "${list%/*}"
+        echo containers | runuser -u "$account" -- tee -a "$list" >/dev/null
+        ok "set up at the first login"
+        return
+    fi
     # nerdctl looks for buildkit behind this socket, which starts it when an image is built.
     # buildkit.service alone listens somewhere else.
     local socket=buildkit-proxy.socket asked=0
@@ -875,11 +960,12 @@ setup_group_containers() {
 
 setup_group_virtualization() {
     local user
-    user=$(id -un)
+    user=$(user_name)
     if systemctl is-enabled --quiet libvirtd.socket 2>/dev/null; then
         ok "libvirt starts when it's needed"
     elif confirm "Let libvirt start when it's needed?"; then
-        sudo systemctl enable --now libvirtd.socket || die "could not turn on libvirtd.socket"
+        # shellcheck disable=SC2086
+        sudo systemctl enable $now libvirtd.socket || die "could not turn on libvirtd.socket"
         ok "libvirt starts when it's needed now"
     fi
     # What the account has, not only this login
@@ -929,7 +1015,6 @@ add_group() {
 }
 
 # ---- installing ---------------------------------------------------------------------
-FIRST_LOGIN=/etc/profile.d/veonar-first-login.sh    # put there by the ISO's veonar-install
 
 # groups_of Default|Optional — their names
 groups_of() {
@@ -1000,9 +1085,9 @@ first_snapshot() {
 }
 
 run_install() {
-    local all=() packages=() group chosen=()
+    local all=() packages=() group chosen=() how=()
     [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
-    part_pacman
+    if (( ! new_system )); then part_pacman; fi
     if (( ! dry_run )) && ! has_repo "$PACMAN_CONF" veonar; then
         die "Veonar needs its package repository. Say yes to it, then try again"
     fi
@@ -1032,7 +1117,9 @@ run_install() {
         if (( dry_run )); then
             info "would install: ${packages[*]}"
         else
-            sudo pacman -Syu --needed -- "${packages[@]}" || die "nothing installed. Try again: veonar-setup install"
+            how=(-Syu --needed)
+            if (( new_system )); then how+=(--noconfirm); fi
+            sudo pacman "${how[@]}" -- "${packages[@]}" || die "nothing installed. Try again: veonar-setup install"
         fi
     else
         ok "all installed"
@@ -1050,9 +1137,15 @@ run_install() {
     part_keyboard
     part_locale
     part_services
+    if (( new_system )); then
+        # The account's own files, as that account: the starters, Neovim's plugins, VS Code
+        step "Account $account"
+        runuser -u "$account" -- "$self" --yes home code || warn "not everything of $account is set up. Later: veonar-setup"
+        # For what needs the account logged in
+        systemctl --global enable veonar-first-login.service >/dev/null 2>&1 || true
+    fi
     first_snapshot
 
-    if [[ -e $FIRST_LOGIN ]] && (( ! dry_run )); then sudo rm -f "$FIRST_LOGIN"; fi
     step "Done"
     if (( dry_run )); then info "this only showed what would happen"; return; fi
     info "restart, and Veonar's login screen appears: systemctl reboot"
@@ -1061,6 +1154,7 @@ run_install() {
 
 if (( choices )); then choose_packages "${groups[@]}"; exit 0; fi
 if (( install )); then run_install; exit 0; fi
+if (( first_login )); then run_first_login; exit 0; fi
 if (( add )); then
     [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
     if (( ! ${#groups[@]} )); then list_groups; exit 0; fi

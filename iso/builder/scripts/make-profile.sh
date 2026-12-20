@@ -58,7 +58,7 @@ while IFS= read -r -d '' f; do
     rel=${f#"$repo/conf/"}
     case $rel in
         README.md|default/grub.d/*|mkinitcpio.conf.d/*) continue ;;
-        systemd/system/grub-btrfsd*) continue ;;
+        systemd/system/grub-btrfsd*|systemd/user/*) continue ;;
     esac
     install -D -m 644 "$f" "$root/etc/$rel"
 done < <(find "$repo/conf" -type f -print0)
@@ -130,7 +130,6 @@ install -D -m 644 "$repo/core/firefox/firefox.desktop" "$root/usr/local/share/ap
 
 # ---- veonar-install, only on the ISO ----
 install -D -m 755 "$repo/iso/live/veonar-install" "$root/usr/local/bin/veonar-install"
-for f in archinstall.json plugin.py first-login.sh; do install -D -m 644 "$repo/iso/live/$f" "$share/install/$f"; done
 install -D -m 644 "$repo/iso/live/veonar-install.desktop" "$root/usr/share/applications/veonar-install.desktop"
 
 # ---- the repo itself and the links into it ----

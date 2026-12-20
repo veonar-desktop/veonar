@@ -40,10 +40,11 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 
 - [x] One-step installer: `install.sh` adds the repository, `veonar-setup install` does the rest. The old installer's own copies of what the packages do are gone
 - [x] The ISO installs the packages during `archinstall`. Only the questions are left for the first login
+- [x] The ISO's installer in one step: one menu (disk, keyboard, language, timezone, name, account, groups), nothing asked after the restart
 - [x] Optional groups: one list to tick, instead of a question for each
-- [ ] Ask everything at the start, on one page. The settings questions still come one by one after the packages
+- [ ] `install.sh` on a plain Arch: ask everything at the start, on one page. The settings questions still come one by one after the packages
 - [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
-- [ ] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
+- [x] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
 - [ ] ISO built automatically every month, with checksum and signature
 - [ ] A smaller ISO
 

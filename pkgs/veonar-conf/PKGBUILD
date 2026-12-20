@@ -4,7 +4,7 @@
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-conf
-pkgver=13
+pkgver=14
 pkgrel=1
 pkgdesc="System settings of the Veonar desktop"
 arch=('any')
@@ -34,6 +34,8 @@ package() {
     done
 
     install -Dm755 -t "$pkgdir/usr/bin" bin/veonar-setup
+    # Finishes a new system's installation at the first login (veonar-setup first-login)
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/user" conf/systemd/user/veonar-first-login.service
 
     # For: veonar-setup add
     while IFS= read -r f; do

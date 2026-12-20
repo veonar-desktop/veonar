@@ -28,9 +28,15 @@ later builds are faster. The `build` step is only needed the first time and afte
 ## Install from it
 
 In the live session, start **Install Veonar** from the launcher (or run `veonar-install`).
-It opens `archinstall` with Veonar's choices filled in. At its end, Veonar's packages are
-installed into the new system, and saved Wi-Fi connections are taken along. After the reboot,
-log in: `veonar-setup install` starts by itself, and only has a few questions left.
+One menu asks everything: the disk (Veonar takes all of it: btrfs with snapshots, GRUB), keyboard
+with Caps Lock, language, timezone, computer name, your account and the optional groups. After
+the summary, Arch and Veonar are installed together, and saved Wi-Fi connections are taken
+along. After the restart comes the login screen; nothing is asked any more. What needs you
+logged in (containers without root) is set up at the first login by itself. Change anything
+later with `veonar-setup`.
+
+`veonar-install` is built on archinstall's library. The ISO build runs `veonar-install --check`
+and stops when it no longer fits the archinstall it gets.
 
 Try it in a virtual machine first: `iso/run-vm.sh --disk`, then `iso/run-vm.sh --installed`.
 
@@ -43,7 +49,7 @@ Try it in a virtual machine first: `iso/run-vm.sh --disk`, then `iso/run-vm.sh -
 | `iso/packages-exclude.txt` | Left out on the ISO: snapshots, kernel headers |
 | `iso/pacman.conf` | pacman's settings while building and in the live system |
 | `iso/services.txt` | Services that are enabled |
-| `iso/live/` | `veonar-install`, its `archinstall` settings, the plugin that installs Veonar's packages, and the first-login script |
+| `iso/live/` | `veonar-install` and its launcher entry |
 | `conf/`, `core/`, `bin/` | Same files as on an installed system |
 | `veonar-theme`, `veonar-artwork` | Theme, cursor and wallpaper, from Veonar's repository (`veonar`, not `veonar-testing`) |
 

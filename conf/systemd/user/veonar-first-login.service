@@ -1,0 +1,12 @@
+# What a new system's installation left for the account: things that need it logged in, such as
+# containers without root. Runs once, at the first login after the installation.
+[Unit]
+Description=Veonar: finish the installation for this account
+ConditionPathExists=%h/.config/veonar/first-login
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/veonar-setup first-login
+
+[Install]
+WantedBy=default.target
