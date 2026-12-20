@@ -27,7 +27,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] `veonar-core`, with `veonar-dev`: get this repository and work on Veonar with live links, and go back to the packages
 - [x] `veonar-dotfiles`, with `veonar-personal`: add your own folder or git repository to an installed system
 - [x] `veonar-boot`: GRUB and bootable snapshots, apart from `veonar-conf`, so `veonar` doesn't need them
-- [ ] `veonar`, which brings all of them and what the desktop can't do without. Default apps come with the installation, but can be removed
+- [x] `veonar`, which brings all of them and what the desktop can't do without. Default apps come with the installation, but can be removed
 - [x] Development tools, VS Code included, move from the optional group `dev` to the default apps, also on the ISO
 - [x] Containers and virtual machines become optional groups
 - [x] `veonar-setup add`, a command that adds an optional group to an installed system
