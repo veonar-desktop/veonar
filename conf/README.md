@@ -34,3 +34,28 @@ Not tracked on purpose:
 - `/etc/zsh/zshrc` — Veonar ships user defaults via `/etc/skel` instead
 - `default/ufw` (`IPV6=no`), `ufw/user.rules` — depends on your network
 - fstab, passwd, group, hosts, resolv.conf, … — machine-specific
+
+## How these files get into packages
+
+Decided on 2026-12-20. Two packages can't own the same file, so there are three rules:
+
+1. Files nobody else owns go into a Veonar package, marked as settings (`backup`): pacman then keeps a user's own changes.
+2. Where a program also reads an extra file, Veonar ships that one and leaves Arch's alone.
+3. For the rest, a Veonar command makes the change: once when installing, later only after asking. A package update never does it by itself.
+
+Until the packages exist, `install.sh` copies the files as described above.
+
+| File | Rule | How |
+|---|---|---|
+| Firefox policies, dconf, GTK, Qt, KDE, default apps, `modules-load.d`, the pacman hook, both systemd drop-ins | 1 | As they are |
+| `mkinitcpio.conf` | 2 | `HOOKS` in `/etc/mkinitcpio.conf.d/veonar.conf`, which is read after the main file. Same package as the dependency on `grub-btrfs`: without its hook no initramfs can be built |
+| `default/grub` | 2 | The theme in `/etc/default/grub.d/veonar.cfg`. Kernel options set by archinstall or the user stay |
+| `greetd/config.toml` | 2 | A config of our own, named with `--config` in our drop-in for `greetd.service` |
+| `pam.d/greetd` | 3 | Two lines for GNOME Keyring |
+| `pacman.conf` | 3 | One line that includes `/etc/pacman.d/veonar.conf`, with `NoExtract` and our repository. `[multilib]` only if it isn't on yet: pacman refuses a repository that is listed twice |
+| `ufw/ufw.conf` | 3 | `ufw enable`, ufw's own command |
+| `mkinitcpio.d/linux.preset` | 3 | Made by mkinitcpio and changed by archinstall |
+| `snapper/configs/*` | 3 | `snapper create-config`, then our values with `snapper set-config` |
+| `conf.d/snapper` | not needed | `snapper create-config` adds the names itself |
+| `snap-pac.ini` | not needed | Same as the defaults, except that their descriptions are better: they name the command and the packages |
+| `libvirt/libvirtd.conf` | not needed | libvirt ignores both settings when started through its socket, as here. Its polkit rule already lets the group `libvirt` in |
