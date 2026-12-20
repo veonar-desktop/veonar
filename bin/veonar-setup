@@ -1,100 +1,200 @@
 #!/usr/bin/env bash
-# veonar-setup — give an existing user Veonar's files in their home folder.
-# New accounts get them by themselves (/etc/skel).
+# veonar-setup — the changes to other packages' files that no package can make itself.
+# Shows every change and asks first. Safe to run again: what is in place stays as it is.
 #
-#   veonar-setup                   show what would change, ask, then do it
-#   veonar-setup --yes             don't ask
-#   veonar-setup --replace-links   leave the developer setup: move links into a Veonar repo aside
+#   veonar-setup                    check everything, and offer what is missing
+#   veonar-setup --testing on|off   also use veonar-testing, where new packages come first
+#   --dry-run                       only show what would change
+#   --yes                           accept the default answer to every question
 #
-# Safe to run again. Files that already load Veonar's defaults are left alone, with anything
-# added to them. Others are kept as NAME.veonar-bak. Your settings in ~/.config/veonar are
-# never touched.
+# So far: /etc/pacman.conf ([multilib] and Veonar's package repository).
+
 set -euo pipefail
 
-skel=${VEONAR_SKEL:-/usr/share/veonar/skel}
-yes=0 replace_links=0
-for arg in "$@"; do
-    case $arg in
-        --yes) yes=1 ;;
-        --replace-links) replace_links=1 ;;
-        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "unknown option: $arg" >&2; exit 1 ;;
+MAIN_KEY=4F98A6FA852946147257CFEED2FA34F00591F225    # as in keys/README.md
+PACMAN_CONF=/etc/pacman.conf
+REPO_CONF=/etc/pacman.d/veonar.conf                  # comes with Veonar
+TESTING_CONF=/etc/pacman.d/veonar-testing.conf       # made by --testing on
+INCLUDE='Include = /etc/pacman.d/veonar*.conf'       # loads both; testing sorts first
+
+if [[ -t 1 ]]; then
+    bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+else
+    bold='' green='' yellow='' red='' reset=''
+fi
+step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
+ok()   { printf '%s  ok%s %s\n' "$green" "$reset" "$*"; }
+info() { printf '  -> %s\n' "$*"; }
+warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
+die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
+
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+dry_run=0 yes=0 testing=''
+while (( $# )); do
+    case $1 in
+        --dry-run) dry_run=1 ;;
+        --yes)     yes=1 ;;
+        --testing)
+            testing=${2:-}
+            [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
+            shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; die "unknown option: $1" ;;
     esac
+    shift
 done
-[[ $EUID -ne 0 ]] || { echo "error: run this as your normal user" >&2; exit 1; }
-[[ -d $skel ]] || { echo "error: $skel is missing, Veonar's packages are not installed" >&2; exit 1; }
+[[ $EUID -ne 0 ]] || die "run this as your normal user, it uses sudo when needed"
 
-# Is this inside a Veonar repo, once links are followed?
-in_repo() {
-    local dir
-    dir=$(realpath -m "$1")
-    while [[ $dir != / ]]; do
-        dir=$(dirname "$dir")
-        [[ -f $dir/install/links.txt && -f $dir/install.sh ]] && return 0
-    done
-    return 1
+# confirm QUESTION — yes is the default. A dry-run never asks, and never changes anything.
+confirm() {
+    local answer
+    if (( dry_run )); then info "would ask: $1"; return 1; fi
+    if (( yes )); then return 0; fi
+    read -r -p "  ?? $1 [Y/n] " answer
+    [[ ${answer:-y} =~ ^[Yy] ]]
 }
 
-# The link in the way: PATH itself or the folder above it that is the link.
-link_of() {
-    local path=$1
-    while [[ $path != "$HOME" && $path != / ]]; do
-        [[ -L $path ]] && { printf '%s\n' "$path"; return; }
-        path=$(dirname "$path")
-    done
-}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 
-set_aside() {
-    local backup=$1.veonar-bak
-    [[ -e $backup || -L $backup ]] && backup+=.$(date +%Y%m%d-%H%M%S)
-    mv "$1" "$backup"
-    echo "  kept ${1/#$HOME/\~} as ${backup##*/}"
-}
+has_repo() { grep -qxF -- "$2" <<< "$(pacman-conf --config "$1" --repo-list)"; }
 
-mapfile -d '' -t files < <(cd "$skel" && find . -type f -printf '%P\0' | sort -z)
+# ---- /etc/pacman.conf -----------------------------------------------------------
 
-# ---- links into a repo: the developer setup ----
-# Also the ones without a starter: they would win over the installed defaults.
-links=()
-for rel in "${files[@]}" .config/quickshell .config/uwsm .config/qt5ct/colors/veonar.conf \
-           .config/qt6ct/colors/veonar.conf .local/share/color-schemes/VeonarGruvbox.colors; do
-    link=$(link_of "$HOME/$rel")
-    if [[ -n $link ]] && in_repo "$link" && [[ " ${links[*]} " != *" $link "* ]]; then links+=("$link"); fi
-done
-if (( ${#links[@]} && ! replace_links )); then
-    echo "This is Veonar's developer setup: ${#links[@]} links lead into a repo, for example"
-    echo "  ${links[0]/#$HOME/\~} -> $(readlink "${links[0]}")"
-    echo "Nothing changed. To use the installed defaults instead: veonar-setup --replace-links"
-    exit 1
-fi
-
-# ---- what to do ----
-add=() replace=()
-for rel in "${files[@]}"; do
-    target=$HOME/$rel
-    link=$(link_of "$target")
-    if [[ -n $link && " ${links[*]} " == *" $link "* ]]; then
-        add+=("$rel")
-    elif [[ ! -e $target && ! -L $target ]]; then
-        add+=("$rel")
-    elif grep -q /usr/share/veonar "$skel/$rel" && ! grep -qs /usr/share/veonar "$target"; then
-        replace+=("$rel")    # exists, but doesn't load Veonar's defaults
+# replace_pacman_conf NEW QUESTION REPO — show the change, let pacman read it, ask, replace.
+# 1 if the user says no.
+replace_pacman_conf() {
+    local new=$1 question=$2 repo=$3
+    diff -u --label "$PACMAN_CONF now" --label "$PACMAN_CONF afterwards" "$PACMAN_CONF" "$new" || true
+    pacman-conf --config "$new" --repo-list > "$tmp/repos" || die "pacman can't read the new file, nothing changed"
+    [[ -z $(sort "$tmp/repos" | uniq -d) ]] || die "a repository would be listed twice, nothing changed"
+    grep -qxF -- "$repo" "$tmp/repos" || die "the new file doesn't turn on $repo, nothing changed"
+    confirm "$question" || return 1
+    if [[ ! -e $PACMAN_CONF.veonar-bak ]]; then
+        sudo cp -a "$PACMAN_CONF" "$PACMAN_CONF.veonar-bak" || die "no backup possible, nothing changed"
     fi
-done
-if (( ${#add[@]} + ${#replace[@]} + ${#links[@]} == 0 )); then
-    echo "Everything is set up already."
-    exit 0
-fi
-for link in "${links[@]}"; do echo "  move aside  ${link/#$HOME/\~} (link into the repo)"; done
-for rel in "${replace[@]}"; do echo "  replace     ~/$rel (the old one is kept)"; done
-for rel in "${add[@]}"; do echo "  add         ~/$rel"; done
-if (( ! yes )); then
-    read -r -p "Go ahead? [Y/n] " answer
-    [[ ${answer:-y} =~ ^[Yy] ]] || { echo "Nothing changed."; exit 0; }
-fi
+    sudo install -m 644 "$new" "$PACMAN_CONF" || die "could not write $PACMAN_CONF"
+}
 
-# ---- do it ----
-for link in "${links[@]}"; do set_aside "$link"; done
-for rel in "${replace[@]}"; do set_aside "$HOME/$rel"; done
-for rel in "${add[@]}" "${replace[@]}"; do install -D -m 644 "$skel/$rel" "$HOME/$rel"; done
-echo "Done. Log out and in again to use it."
+# Arch ships [multilib] as two comment lines.
+add_multilib() {
+    awk '
+        /^#[[:space:]]*\[multilib\][[:space:]]*$/ { print "[multilib]"; in_it = 1; next }
+        in_it && /^#[[:space:]]*Include/          { sub(/^#[[:space:]]*/, ""); in_it = 0 }
+        { print }
+    ' "$1"
+}
+
+# Before the first repository: pacman prefers the one listed first.
+add_include() {
+    awk -v line="$INCLUDE" '
+        !done && /^[[:space:]]*\[/ && !/^[[:space:]]*\[options\]/ {
+            print "# Veonar'"'"'s package repository (added by veonar-setup)"; print line; print ""; done = 1
+        }
+        { print }
+    ' "$1"
+}
+
+setup_multilib() {
+    if has_repo "$PACMAN_CONF" multilib; then ok "[multilib] is on"; return; fi
+    info "[multilib] has the 32-bit packages that Steam and Nvidia's driver need"
+    add_multilib "$PACMAN_CONF" > "$tmp/pacman.conf"
+    if replace_pacman_conf "$tmp/pacman.conf" "Turn on [multilib]?" multilib; then
+        ok "[multilib] is on now"
+    else
+        (( dry_run )) || info "[multilib] stays off"
+    fi
+}
+
+# ---- Veonar's repository ---------------------------------------------------------
+
+key_trusted() {
+    local listed
+    listed=$(LC_ALL=C pacman-key --list-keys "$MAIN_KEY" 2>/dev/null) || return 1
+    grep -qE '^uid +\[ *(full|ultimate) *\]' <<< "$listed"
+}
+
+# The key comes with the package veonar-keyring, or with install.sh from the repository.
+trust_key() {
+    local file fingerprint
+    if key_trusted; then ok "pacman trusts Veonar's key"; return; fi
+
+    for file in /usr/share/pacman/keyrings/veonar.gpg /usr/share/veonar/veonar.asc; do
+        [[ -f $file ]] && break
+        file=''
+    done
+    if [[ -z $file ]]; then
+        if (( dry_run )); then info "would ask to trust Veonar's key"; else warn "Veonar's key is missing"; fi
+        return 1
+    fi
+    mkdir -p -m 700 "$tmp/gnupg"
+    fingerprint=$(gpg --homedir "$tmp/gnupg" --batch --show-keys --with-colons "$file" 2>/dev/null \
+        | awk -F: '/^fpr:/ {print $10; exit}')
+    [[ $fingerprint == "$MAIN_KEY" ]] || die "$file is not Veonar's key"
+
+    info "Veonar's packages are signed with this key:"
+    printf '       Veonar Packages <packages@veonar.io>\n       %s\n' "$MAIN_KEY"
+    confirm "Let pacman trust it?" || return 1
+    sudo pacman-key --add "$file"
+    sudo pacman-key --lsign-key "$MAIN_KEY"
+    key_trusted || die "pacman still doesn't trust the key"
+    ok "pacman trusts Veonar's key now"
+}
+
+setup_repository() {
+    # First the key: with a repository it can't check, pacman stops updating at all.
+    if ! trust_key; then
+        info "without the key, Veonar's repository isn't added"
+        return
+    fi
+    if grep -qxF -- "$INCLUDE" "$PACMAN_CONF"; then
+        ok "pacman.conf loads $REPO_CONF"
+    elif has_repo "$PACMAN_CONF" veonar; then
+        ok "[veonar] is in pacman.conf"
+    elif [[ ! -f $REPO_CONF ]]; then
+        if (( dry_run )); then info "would offer Veonar's repository"; else die "$REPO_CONF is missing"; fi
+        return
+    else
+        add_include "$PACMAN_CONF" > "$tmp/pacman.conf"
+        if replace_pacman_conf "$tmp/pacman.conf" "Add Veonar's package repository?" veonar; then
+            ok "Veonar's repository is on now"
+        else
+            (( dry_run )) || info "Veonar's repository stays off"
+        fi
+    fi
+}
+
+setup_testing() {
+    local in_conf=0
+    # A [veonar-testing] written into pacman.conf by hand would be listed twice with ours.
+    if grep -qE '^[[:space:]]*\[veonar-testing\]' "$PACMAN_CONF"; then in_conf=1; fi
+
+    if [[ $testing == off ]]; then
+        if (( in_conf )); then warn "[veonar-testing] is in $PACMAN_CONF itself: remove that section by hand"; fi
+        if [[ ! -e $TESTING_CONF ]]; then ok "veonar-testing is off"; return; fi
+        if confirm "Stop using veonar-testing?"; then sudo rm "$TESTING_CONF"; ok "veonar-testing is off now"; fi
+        return
+    fi
+
+    if (( in_conf )) || [[ -e $TESTING_CONF ]]; then ok "veonar-testing is on"; return; fi
+    if ! grep -qxF -- "$INCLUDE" "$PACMAN_CONF"; then
+        warn "veonar-testing needs Veonar's repository first"
+        return
+    fi
+    info "veonar-testing gets new packages first. They may have mistakes"
+    if confirm "Use veonar-testing?"; then
+        # $arch is for pacman
+        # shellcheck disable=SC2016
+        printf '%s\n' '# Made by: veonar-setup --testing on. Remove it with: veonar-setup --testing off' \
+            '[veonar-testing]' 'SigLevel = Required' \
+            'Server = https://repo.veonar.io/veonar-testing/$arch' > "$tmp/testing.conf"
+        sudo install -m 644 "$tmp/testing.conf" "$TESTING_CONF"
+        ok "veonar-testing is on now"
+    fi
+}
+
+step "pacman"
+setup_multilib
+setup_repository
+if [[ -n $testing ]]; then setup_testing; fi

@@ -41,6 +41,7 @@ Try it in a virtual machine first: `iso/run-vm.sh --disk`, then `iso/run-vm.sh -
 | `packages/base.txt`, `packages/terminal.txt` | Veonar's own lists |
 | `iso/packages-extra.txt` | Only on the ISO: boot files, `archinstall` |
 | `iso/packages-exclude.txt` | Left out on the ISO: snapshots, kernel headers, Obsidian (may not be redistributed) |
+| `iso/pacman.conf` | pacman's settings while building and in the live system |
 | `iso/services.txt` | Services that are enabled |
 | `iso/live/` | `veonar-install`, its `archinstall` settings, the plugin that copies Veonar and the first-login script |
 | `conf/`, `core/`, `theme/`, `bin/` | Same files as on an installed system |

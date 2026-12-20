@@ -1,13 +1,13 @@
 # conf/ — Veonar's system configuration
 
-Files here mirror `/etc`: `conf/pacman.conf` → `/etc/pacman.conf`, `conf/pam.d/greetd` → `/etc/pam.d/greetd`, and so on.
+Files here mirror `/etc`: `conf/ufw/ufw.conf` → `/etc/ufw/ufw.conf`, `conf/pam.d/greetd` → `/etc/pam.d/greetd`, and so on.
 They are root-owned system files, so the installer **copies** them (no symlinks).
 
 Nvidia-specific files live in `nvidia/` (e.g. `nvidia/modprobe.d/nvidia.conf` → `/etc/modprobe.d/nvidia.conf`).
 
 | File | Change from the package default | Notes |
 |---|---|---|
-| `pacman.conf` | `[multilib]` on; `NoExtract = /bin/vim /bin/vi /bin/nano` | `NoExtract` lets the installer link `vi`/`vim` to nvim |
+| `pacman.d/veonar.conf` | Veonar's package repository | Loaded by one line in `/etc/pacman.conf`, which `veonar-setup` adds after asking |
 | `xdg/veonar/qt.qss`, `arrow-down.svg` | Flat look for Qt 5/6 apps, matching the GTK ones | Loaded by `theme/qt/qt5ct.conf` and `qt6ct.conf`; colors are in `theme/qt/gruvbox.conf` |
 | `xdg/kdeglobals`, `xdg/kdenliverc` | Gruvbox colors for KDE apps (Kdenlive) | Defaults; the files in `~/.config` win. Same colors as `theme/qt/VeonarGruvbox.colors` |
 | `gtk-3.0/settings.ini` | Veonar GTK 3 theme for apps running as root (gparted) | System-wide; a user's own `settings.ini` wins |
@@ -40,7 +40,7 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 2. Where a program also reads an extra file, Veonar ships that one and leaves Arch's alone.
 3. For the rest, a Veonar command makes the change: once when installing, later only after asking. A package update never does it by itself.
 
-`install.sh` follows rule 2 already. It still copies the files under rule 3, until that command exists. On systems set up before, it puts the originals back for the files it no longer replaces.
+`install.sh` follows rule 2 already. For rule 3 the command is `veonar-setup`. So far it does `pacman.conf`; `install.sh` still copies the others. On systems set up before, it puts the originals back for the files it no longer replaces.
 
 | File | Rule | How |
 |---|---|---|
@@ -49,7 +49,7 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 | `default/grub` | 2 | The theme in `/etc/default/grub.d/veonar.cfg`. Kernel options set by archinstall or the user stay |
 | `greetd/config.toml` | 2 | A config of our own, named with `--config` in our drop-in for `greetd.service` |
 | `pam.d/greetd` | 3 | Two lines for GNOME Keyring |
-| `pacman.conf` | 3 | One line that includes `/etc/pacman.d/veonar.conf`, with `NoExtract` and our repository. `[multilib]` only if it isn't on yet: pacman refuses a repository that is listed twice |
+| `pacman.conf` | 3 | `veonar-setup`: one line that loads `/etc/pacman.d/veonar*.conf`, and `[multilib]` if it isn't on yet |
 | `ufw/ufw.conf` | 3 | `ufw enable`, ufw's own command |
 | `mkinitcpio.d/linux.preset` | 3 | Made by mkinitcpio and changed by archinstall |
 | `snapper/configs/*` | 3 | `snapper create-config`, then our values with `snapper set-config` |

@@ -18,8 +18,9 @@ mkdir -p "$root"
 bash "$here/package-list.sh" "$repo" "$groups" > "$profile/packages.x86_64"
 say "$(wc -l < "$profile/packages.x86_64") packages"
 
-# Veonar's pacman.conf. CheckSpace fails inside a container.
-sed '/^CheckSpace/d' "$repo/conf/pacman.conf" > "$profile/pacman.conf"
+# For building and for the live system. CheckSpace fails inside a container.
+sed '/^CheckSpace/d' "$repo/iso/pacman.conf" > "$profile/pacman.conf"
+install -D -m 644 "$repo/iso/pacman.conf" "$root/etc/pacman.conf"
 
 # ---- boot menu ----
 cp -r "$releng/syslinux" "$releng/efiboot" "$profile/"

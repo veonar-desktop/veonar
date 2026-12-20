@@ -2,7 +2,6 @@
 # install/extras.sh — small things that don't fit the other steps.
 
 # vi / vim → nvim, in /usr/local/bin (local additions; pacman never touches it).
-# Works with `NoExtract = /bin/vim /bin/vi` in conf/pacman.conf.
 link_editor() {
     local name=$1 target=/usr/local/bin/$1 nvim
     nvim=$(command -v nvim) || { warn "nvim not installed — skipped $name link"; return; }

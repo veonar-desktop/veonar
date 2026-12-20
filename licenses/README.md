@@ -12,7 +12,7 @@ Veonar is under the [GPL, version 3 or later](../LICENSE). These parts come from
 | `core/quickshell/modules/emoji-list.txt` | Unicode | [Unicode License v3](unicode-emoji.LICENSE) |
 | Animations and one window rule in `core/hypr/config.lua` | Hyprland | [BSD-3-Clause](hyprland.LICENSE) |
 | Five plugin settings in `dotfiles/nvim/lua/plugins/` | The plugins | [MIT](neovim-plugins.LICENSE) |
-| `conf/pacman.conf` | pacman | GPL-2.0-or-later, used under [version 3](../LICENSE) |
+| `iso/pacman.conf` | pacman | GPL-2.0-or-later, used under [version 3](../LICENSE) |
 | `conf/pam.d/greetd` | greetd | [GPL-3.0-only](../LICENSE) |
 
 The last two are the files Arch ships, with Veonar's changes. `conf/README.md` says what those are.

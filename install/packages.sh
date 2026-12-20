@@ -33,8 +33,14 @@ select_groups() {
 step_packages() {
     step "Installing packages"
 
-    # pacman.conf first: it enables [multilib], which nvidia needs (lib32-nvidia-utils).
-    install_system_file "$VEONAR_DIR/conf/pacman.conf" /etc/pacman.conf
+    # pacman.conf first: groups nvidia and gaming need [multilib]. veonar-setup shows the
+    # changes and asks; what it needs has to be in place before.
+    install_system_file "$VEONAR_DIR/conf/pacman.d/veonar.conf" /etc/pacman.d/veonar.conf
+    install_system_file "$VEONAR_DIR/keys/veonar.asc" /usr/share/veonar/veonar.asc
+    local setup=()
+    if (( ${DRY_RUN:-0} )); then setup+=(--dry-run); fi
+    if (( ${ASSUME_YES:-0} )); then setup+=(--yes); fi
+    "$VEONAR_DIR/bin/veonar-setup" "${setup[@]}"
 
     select_groups
 
@@ -51,6 +57,9 @@ step_packages() {
         mapfile -t -O "${#aur[@]}" aur < <(read_list "$f" aur)
     done
     info "${#official[@]} packages from the official repos"
+
+    # Brings later changes of Veonar's key. Only if its repository is on.
+    if grep -qx veonar <<< "$(pacman-conf --repo-list)"; then official+=(veonar-keyring); fi
 
     # Veonar uses no AUR. Only your own packages.txt (--personal) may list AUR packages.
     (( ${#aur[@]} == 0 )) || die "AUR packages in Veonar's lists: ${aur[*]}"
