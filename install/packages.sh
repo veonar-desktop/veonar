@@ -37,10 +37,7 @@ step_packages() {
     # changes and asks; what it needs has to be in place before.
     install_system_file "$VEONAR_DIR/conf/pacman.d/veonar.conf" /etc/pacman.d/veonar.conf
     install_system_file "$VEONAR_DIR/keys/veonar.asc" /usr/share/veonar/veonar.asc
-    local setup=()
-    if (( ${DRY_RUN:-0} )); then setup+=(--dry-run); fi
-    if (( ${ASSUME_YES:-0} )); then setup+=(--yes); fi
-    "$VEONAR_DIR/bin/veonar-setup" "${setup[@]}"
+    veonar_setup pacman
 
     select_groups
 

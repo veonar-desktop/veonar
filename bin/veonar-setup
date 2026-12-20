@@ -2,12 +2,17 @@
 # veonar-setup — the changes to other packages' files that no package can make itself.
 # Shows every change and asks first. Safe to run again: what is in place stays as it is.
 #
-#   veonar-setup                    check everything, and offer what is missing
+#   veonar-setup [PART...]          check these parts, or all of them, and offer what is missing
 #   veonar-setup --testing on|off   also use veonar-testing, where new packages come first
 #   --dry-run                       only show what would change
 #   --yes                           accept the default answer to every question
 #
-# So far: /etc/pacman.conf ([multilib] and Veonar's package repository).
+# Parts:
+#   pacman      [multilib] and Veonar's package repository
+#   snapshots   snapper for / and /home
+#   login       unlock GNOME Keyring with the login password
+#   firewall    turn ufw on
+#   startup     a classic startup image, which GRUB's snapshot entries need
 
 set -euo pipefail
 
@@ -28,9 +33,10 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-dry_run=0 yes=0 testing=''
+ALL_PARTS=(pacman snapshots login firewall startup)
+dry_run=0 yes=0 testing='' parts=()
 while (( $# )); do
     case $1 in
         --dry-run) dry_run=1 ;;
@@ -40,6 +46,7 @@ while (( $# )); do
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
             shift ;;
         -h|--help) usage; exit 0 ;;
+        pacman|snapshots|login|firewall|startup) parts+=("$1") ;;
         *) usage >&2; die "unknown option: $1" ;;
     esac
     shift
@@ -55,26 +62,39 @@ confirm() {
     [[ ${answer:-y} =~ ^[Yy] ]]
 }
 
+if [[ -n $testing && ${#parts[@]} -eq 0 ]]; then parts=(pacman); fi
+if (( ! ${#parts[@]} )); then parts=("${ALL_PARTS[@]}"); fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 has_repo() { grep -qxF -- "$2" <<< "$(pacman-conf --config "$1" --repo-list)"; }
 
+# backup FILE — keep the first version as FILE.veonar-bak
+backup() {
+    if [[ ! -e $1.veonar-bak ]]; then
+        sudo cp -a "$1" "$1.veonar-bak" || die "no backup of $1 possible, nothing changed"
+    fi
+}
+
+# replace_file FILE NEW QUESTION — show the change, ask, replace. 1 if the user says no.
+replace_file() {
+    diff -u --label "$1 now" --label "$1 afterwards" "$1" "$2" || true
+    confirm "$3" || return 1
+    backup "$1"
+    sudo install -m 644 "$2" "$1" || die "could not write $1"
+}
+
 # ---- /etc/pacman.conf -----------------------------------------------------------
 
-# replace_pacman_conf NEW QUESTION REPO — show the change, let pacman read it, ask, replace.
+# replace_pacman_conf NEW QUESTION REPO — let pacman read the new file, then show, ask, replace.
 # 1 if the user says no.
 replace_pacman_conf() {
     local new=$1 question=$2 repo=$3
-    diff -u --label "$PACMAN_CONF now" --label "$PACMAN_CONF afterwards" "$PACMAN_CONF" "$new" || true
     pacman-conf --config "$new" --repo-list > "$tmp/repos" || die "pacman can't read the new file, nothing changed"
     [[ -z $(sort "$tmp/repos" | uniq -d) ]] || die "a repository would be listed twice, nothing changed"
     grep -qxF -- "$repo" "$tmp/repos" || die "the new file doesn't turn on $repo, nothing changed"
-    confirm "$question" || return 1
-    if [[ ! -e $PACMAN_CONF.veonar-bak ]]; then
-        sudo cp -a "$PACMAN_CONF" "$PACMAN_CONF.veonar-bak" || die "no backup possible, nothing changed"
-    fi
-    sudo install -m 644 "$new" "$PACMAN_CONF" || die "could not write $PACMAN_CONF"
+    replace_file "$PACMAN_CONF" "$new" "$question"
 }
 
 # Arch ships [multilib] as two comment lines.
@@ -194,7 +214,191 @@ setup_testing() {
     fi
 }
 
-step "pacman"
-setup_multilib
-setup_repository
-if [[ -n $testing ]]; then setup_testing; fi
+part_pacman() {
+    step "pacman"
+    setup_multilib
+    setup_repository
+    if [[ -n $testing ]]; then setup_testing; fi
+}
+
+# ---- snapshots --------------------------------------------------------------------
+# What differs from snapper's defaults. / : pacman's snapshots only. /home: by the clock.
+ROOT_VALUES=(NUMBER_LIMIT=20 TIMELINE_CREATE=no TIMELINE_LIMIT_HOURLY=0 TIMELINE_LIMIT_DAILY=0
+    TIMELINE_LIMIT_WEEKLY=0 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0)
+HOME_VALUES=(TIMELINE_CREATE=yes TIMELINE_LIMIT_HOURLY=24 TIMELINE_LIMIT_DAILY=7
+    TIMELINE_LIMIT_WEEKLY=4 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_QUARTERLY=0 TIMELINE_LIMIT_YEARLY=0)
+
+# Snapshots must live in their own top-level subvolume (@snapshots next to @, not inside it),
+# so rolling back @ (veonar-rollback) keeps the snapshot history. snapper makes a nested
+# .snapshots subvolume; replace it while it's empty.
+separate_subvolume() {
+    local mnt=$1 subvol=$2 dir=${1%/}/.snapshots dev uuid opts top
+    dev=$(findmnt -no SOURCE "$mnt"); dev=${dev%%\[*}
+    uuid=$(findmnt -no UUID "$mnt")
+    # Same mount options as $mnt in fstab, with our subvolume instead.
+    opts=$(findmnt -s -no OPTIONS "$mnt" | sed -E 's/(^|,)subvol(id)?=[^,]*//g; s/^,//')
+    [[ -n $uuid && -n $opts ]] || die "could not read the btrfs device/options of $mnt from fstab"
+
+    top=$(mktemp -d)
+    sudo mount -o subvolid=5 "$dev" "$top"
+    if ! sudo test -d "$top/$subvol"; then
+        sudo btrfs subvolume create "$top/$subvol" >/dev/null
+    fi
+    sudo umount "$top"
+    rmdir "$top"
+
+    if sudo test -d "$dir"; then sudo btrfs subvolume delete "$dir" >/dev/null; fi
+    sudo mkdir -p "$dir"
+    if ! grep -qE "[[:space:]]$dir[[:space:]]" /etc/fstab; then
+        backup /etc/fstab
+        printf 'UUID=%s  %s  btrfs  %s,subvol=/%s  0 0\n' "$uuid" "$dir" "$opts" "$subvol" \
+            | sudo tee -a /etc/fstab >/dev/null
+        sudo systemctl daemon-reload
+    fi
+    sudo mount "$dir" || die "could not mount $dir — check the last line of /etc/fstab (backup: /etc/fstab.veonar-bak)"
+    sudo chmod 750 "$dir"
+    ok "$dir is its own subvolume now ($subvol)"
+}
+
+# setup_snapshots NAME MOUNT SUBVOLUME VALUE...
+setup_snapshots() {
+    local name=$1 mnt=$2 subvol=$3 config=/etc/snapper/configs/$1 dir=${2%/}/.snapshots
+    shift 3
+    if [[ $(findmnt -no FSTYPE "$mnt") != btrfs ]]; then
+        info "$mnt isn't a btrfs subvolume of its own: no snapshots"
+        return
+    fi
+    if [[ -f $config ]] && findmnt -n "$dir" >/dev/null; then
+        ok "snapshots of $mnt are set up ($config)"
+        return
+    fi
+
+    # Never touch existing snapshots. (A dry-run can't look: only root may.)
+    if (( ! dry_run )) && sudo test -d "$dir" && [[ -n $(sudo ls -A "$dir") ]]; then
+        warn "$dir already holds snapshots and isn't a subvolume of its own — left alone"
+        warn "  veonar-rollback needs it as top-level $subvol: see docs/snapshots.md"
+        return
+    fi
+
+    # An existing config is the user's: only a new one gets our values.
+    if [[ -f $config ]]; then
+        info "snapshots of $mnt need a subvolume of their own, so a rollback keeps them"
+    else
+        info "snapper for $mnt, with: $*"
+    fi
+    confirm "Set up snapshots of $mnt?" || return 0
+    if [[ ! -f $config ]]; then
+        sudo snapper -c "$name" create-config "$mnt"
+        sudo snapper -c "$name" set-config "$@"
+    fi
+    if ! findmnt -n "$dir" >/dev/null; then separate_subvolume "$mnt" "$subvol"; fi
+    ok "snapshots of $mnt are set up now"
+}
+
+part_snapshots() {
+    step "Snapshots"
+    if ! command -v snapper >/dev/null; then info "snapper isn't installed"; return; fi
+    setup_snapshots root / @snapshots "${ROOT_VALUES[@]}"
+    setup_snapshots home /home @home-snapshots "${HOME_VALUES[@]}"
+}
+
+# ---- login --------------------------------------------------------------------------
+PAM_GREETD=/etc/pam.d/greetd
+
+# One line after the last "auth" line, one after the last "session" line. Both optional: if
+# the keyring fails, the login still works.
+add_keyring() {
+    awk '
+        { line[NR] = $0 }
+        /^-?auth[[:space:]]/    { auth = NR;    if (/pam_gnome_keyring/) has_auth = 1 }
+        /^-?session[[:space:]]/ { session = NR; if (/pam_gnome_keyring/) has_session = 1 }
+        END {
+            if (!auth || !session) exit 1
+            for (i = 1; i <= NR; i++) {
+                print line[i]
+                if (i == auth && !has_auth)       print "auth       optional     pam_gnome_keyring.so"
+                if (i == session && !has_session) print "session    optional     pam_gnome_keyring.so auto_start"
+            }
+        }
+    ' "$1"
+}
+
+part_login() {
+    step "Login"
+    if [[ ! -f $PAM_GREETD ]]; then info "greetd isn't installed"; return; fi
+    if [[ ! -e /usr/lib/security/pam_gnome_keyring.so ]]; then info "gnome-keyring isn't installed"; return; fi
+    add_keyring "$PAM_GREETD" > "$tmp/pam" || die "$PAM_GREETD looks different than expected, nothing changed"
+    if cmp -s "$PAM_GREETD" "$tmp/pam"; then ok "the login unlocks GNOME Keyring"; return; fi
+    # A mistake here could lock everybody out: allow nothing but these added lines.
+    if diff "$PAM_GREETD" "$tmp/pam" | grep -E '^[<>]' | grep -qvE '^> (auth|session) +optional +pam_gnome_keyring\.so( auto_start)?$'; then
+        die "the change to $PAM_GREETD isn't what it should be, nothing changed"
+    fi
+    info "GNOME Keyring keeps passwords of apps. This unlocks it with your login password"
+    if replace_file "$PAM_GREETD" "$tmp/pam" "Unlock it when you log in?"; then ok "done, from the next login on"; fi
+}
+
+# ---- firewall ---------------------------------------------------------------------
+part_firewall() {
+    step "Firewall"
+    local conf=/etc/ufw/ufw.conf
+    if [[ ! -f $conf ]]; then info "ufw isn't installed"; return; fi
+    if grep -qix 'ENABLED=yes' "$conf"; then ok "ufw is on"; return; fi
+    info "ufw blocks connections from outside, and lets everything out"
+    if systemctl is-active --quiet sshd; then warn "that includes SSH, which runs here. To allow it: sudo ufw allow ssh"; fi
+    confirm "Turn the firewall on?" || return 0
+    if sudo ufw --force enable; then ok "ufw is on now"; return; fi
+
+    # E.g. after a kernel update: the running kernel's modules are gone until the restart.
+    sudo sed -i 's/^ENABLED=.*/ENABLED=yes/' "$conf"
+    grep -qx 'ENABLED=yes' "$conf" || die "could not turn ufw on in $conf"
+    warn "ufw can't start right now, it starts with the next restart"
+}
+
+# ---- startup image -------------------------------------------------------------------
+PRESET=/etc/mkinitcpio.d/linux.preset
+
+# archinstall can choose a unified kernel image (UKI). GRUB and its snapshot entries need the
+# classic image instead.
+classic_preset() {
+    awk '
+        /^#*default_image=/            { if (!done) { sub(/^#+/, ""); print; done = 1 }; next }
+        /^[a-z]+_uki=/                 { print "#" $0; next }
+        /^default_options=.*--splash/  { print "#" $0; next }
+        /^PRESETS=/                    { print "PRESETS=(\047default\047)"; next }
+        { print }
+        END { if (!done) print "default_image=\"/boot/initramfs-linux.img\"" }
+    ' "$1"
+}
+
+part_startup() {
+    step "Startup image"
+    local linux=/etc/grub.d/10_linux uki=/etc/grub.d/15_uki new_preset=0 new_grub=0
+    if [[ ! -f $PRESET || ! -f $linux ]]; then info "only for the kernel 'linux' with GRUB"; return; fi
+    if grep -qE '^[a-z]+_uki=' "$PRESET" || ! grep -q '^default_image=' "$PRESET"; then new_preset=1; fi
+    # Without 10_linux there is no regular entry; 15_uki starts an image nobody updates any more.
+    if [[ ! -x $linux || -x $uki ]]; then new_grub=1; fi
+    if (( ! new_preset && ! new_grub )); then ok "classic startup image, started by GRUB"; return; fi
+
+    info "GRUB's snapshot entries need a classic startup image instead of a unified one (UKI)"
+    if (( new_preset )); then
+        classic_preset "$PRESET" > "$tmp/preset"
+        cp "$PRESET" "$tmp/preset.old"
+        replace_file "$PRESET" "$tmp/preset" "Build that image, and let GRUB start it?" || return 0
+        if ! sudo mkinitcpio -P; then
+            sudo install -m 644 "$tmp/preset.old" "$PRESET"
+            die "the image could not be built, so $PRESET is back as it was"
+        fi
+    else
+        confirm "Let GRUB start the classic image?" || return 0
+    fi
+    sudo test -s /boot/initramfs-linux.img || die "/boot/initramfs-linux.img is missing, GRUB stays as it is"
+
+    sudo chmod 755 "$linux"
+    if [[ -e $uki ]]; then sudo chmod 644 "$uki"; fi
+    sudo grub-mkconfig -o /boot/grub/grub.cfg
+    sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg \
+        || die "GRUB has no entry for the kernel — do NOT restart until this is fixed"
+    ok "GRUB starts the classic image now"
+}
+
+for part in "${parts[@]}"; do "part_$part"; done

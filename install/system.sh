@@ -1,18 +1,6 @@
 #!/usr/bin/env bash
 # install/system.sh — copy conf/ (and nvidia/) into /etc, then rebuild what depends on it.
 
-# Snapper configs: create them with snapper first (that also creates the .snapshots
-# subvolume), then our files replace snapper's generated ones.
-ensure_snapper_config() {
-    local name=$1 path=$2 as_root=sudo
-    [[ ${DRY_RUN:-0} -eq 1 ]] && as_root=''
-    if $as_root test -f "/etc/snapper/configs/$name"; then
-        ok "snapper config '$name' exists"
-    else
-        run sudo snapper -c "$name" create-config "$path"
-    fi
-}
-
 install_grub_theme() {
     local archive=$VEONAR_DIR/theme/grub/poly-dark/poly-dark.tar.gz
     local target=/boot/grub/themes/poly-dark tmp as_root=sudo
@@ -164,91 +152,17 @@ ensure_locale() {
     run sudo locale-gen
 }
 
-# Snapshots must live in their own top-level subvolume (@snapshots next to @, not
-# inside it), so rolling back @ (veonar-rollback) keeps the snapshot history.
-# snapper create-config makes a nested .snapshots subvolume; replace it while empty.
-#   ensure_snapshot_subvolume /     @snapshots
-#   ensure_snapshot_subvolume /home @home-snapshots
-ensure_snapshot_subvolume() {
-    local mnt=$1 subvol=$2 dir dev uuid opts top
-    dir=${mnt%/}/.snapshots
-    if findmnt -n "$dir" >/dev/null; then
-        ok "$dir is its own subvolume ($(findmnt -no OPTIONS "$dir" | grep -o 'subvol=[^,]*'))"
-        return
-    fi
-    if (( DRY_RUN )); then
-        info "would move $dir to top-level subvolume $subvol (+ /etc/fstab entry) — only if it holds no snapshots yet"
-        return
-    fi
-    # Only replace an empty nested .snapshots — never delete existing snapshots.
-    if sudo test -d "$dir" && [[ -n $(sudo ls -A "$dir") ]]; then
-        warn "$dir is nested inside $(findmnt -no OPTIONS "$mnt" | grep -o 'subvol=[^,]*') and already holds snapshots — left alone"
-        warn "  rollback needs it as top-level $subvol: see docs/snapshots.md"
-        return
-    fi
-
-    dev=$(findmnt -no SOURCE "$mnt"); dev=${dev%%\[*}
-    uuid=$(findmnt -no UUID "$mnt")
-    # Same mount options as $mnt in fstab, with our subvolume instead.
-    opts=$(findmnt -s -no OPTIONS "$mnt" | sed -E 's/(^|,)subvol(id)?=[^,]*//g; s/^,//')
-    [[ -n $uuid && -n $opts ]] || die "could not read the btrfs device/options of $mnt from fstab"
-
-    top=$(mktemp -d)
-    sudo mount -o subvolid=5 "$dev" "$top"
-    if ! sudo test -d "$top/$subvol"; then
-        sudo btrfs subvolume create "$top/$subvol" >/dev/null
-    fi
-    sudo umount "$top"; rmdir "$top"
-
-    sudo test -d "$dir" && sudo btrfs subvolume delete "$dir" >/dev/null
-    sudo mkdir -p "$dir"
-    if ! grep -qE "[[:space:]]$dir[[:space:]]" /etc/fstab; then
-        [[ -e /etc/fstab.veonar-bak ]] || sudo cp -a /etc/fstab /etc/fstab.veonar-bak
-        printf 'UUID=%s  %s  btrfs  %s,subvol=/%s  0 0\n' "$uuid" "$dir" "$opts" "$subvol" \
-            | sudo tee -a /etc/fstab >/dev/null
-        sudo systemctl daemon-reload
-    fi
-    sudo mount "$dir" || die "could not mount $dir — check the last line of /etc/fstab (backup: /etc/fstab.veonar-bak)"
-    sudo chmod 750 "$dir"
-    ok "$dir → top-level subvolume $subvol"
-}
-
-# archinstall can set GRUB up for a unified kernel image (UKI): it disables 10_linux (no
-# regular Arch entry) and adds 15_uki. Veonar builds a classic initramfs, so that UKI is
-# never updated again and stops booting properly after the next kernel update.
-ensure_grub_linux_entry() {
-    local linux=/etc/grub.d/10_linux uki=/etc/grub.d/15_uki
-    if [[ -x $linux && ! -x $uki ]]; then
-        ok "GRUB uses the regular Linux entry"
-        return
-    fi
-    if (( ! DRY_RUN )) && ! sudo test -s /boot/initramfs-linux.img; then
-        die "/boot/initramfs-linux.img is missing — not switching GRUB to it (run: sudo mkinitcpio -P)"
-    fi
-    if [[ ! -x $linux ]]; then run sudo chmod 755 "$linux"; fi
-    if [[ -x $uki ]]; then run sudo chmod 644 "$uki"; fi
-    CHANGED_FILES+=("$linux")
-    info "GRUB: regular Linux entry on, UKI entry off"
-}
-
 step_system() {
     step "System configuration (conf/ → /etc)"
 
-    if command -v snapper >/dev/null && [[ $(findmnt -no FSTYPE /) == btrfs ]]; then
-        ensure_snapper_config root /
-        ensure_snapper_config home /home
-        ensure_snapshot_subvolume /     @snapshots
-        ensure_snapshot_subvolume /home @home-snapshots
-    else
-        warn "snapper not installed or root is not btrfs — skipping snapper configs"
-    fi
+    veonar_setup snapshots
 
     check_greetd_config "$VEONAR_DIR/conf/veonar/greetd.toml"
     ensure_keyboard
     install_greeter
 
     # conf/<path> → /etc/<path>
-    local f rel mode
+    local f rel
     while IFS= read -r -d '' f; do
         rel=${f#"$VEONAR_DIR/conf/"}
         [[ $rel == README.md ]] && continue
@@ -258,10 +172,7 @@ step_system() {
             warn "skipping /etc/mkinitcpio.conf.d/veonar.conf: it needs grub-btrfs, which is not installed (run step 'packages' first)"
             continue
         fi
-        [[ $rel == snapper/configs/* && ! -d /etc/snapper/configs && ${DRY_RUN:-0} -eq 0 ]] && continue
-        mode=644
-        [[ $rel == snapper/configs/* ]] && mode=640
-        install_system_file "$f" "/etc/$rel" "$mode"
+        install_system_file "$f" "/etc/$rel"
     done < <(find "$VEONAR_DIR/conf" -type f -print0 | sort -z)
 
     # Only now that Veonar's own files are in place
@@ -318,20 +229,21 @@ step_system() {
         run sudo systemctl daemon-reload
     fi
 
+    # Before the rebuilds below: the startup image and GRUB's entries depend on it.
+    veonar_setup login firewall startup
+
     # Rebuild only what changed.
-    if changed /etc/mkinitcpio.conf || changed '/etc/mkinitcpio.conf.d/*' || changed '/etc/mkinitcpio.d/*' || changed '/etc/modprobe.d/*'; then
+    if changed /etc/mkinitcpio.conf || changed '/etc/mkinitcpio.conf.d/*' || changed '/etc/modprobe.d/*'; then
         run sudo mkinitcpio -P \
             || die "mkinitcpio failed — do NOT reboot until the errors above are fixed (then re-run: ./install.sh --only system)"
     else
         ok "initramfs: nothing to rebuild"
     fi
 
-    # The preset decides which images exist (initramfs-linux.img), and GRUB lists those.
-    ensure_grub_linux_entry
-    if changed '/etc/default/grub*' || changed /boot/grub/themes/poly-dark || changed '/etc/mkinitcpio.d/*' \
-        || changed '/etc/grub.d/*'; then
+    if changed '/etc/default/grub*' || changed /boot/grub/themes/poly-dark; then
         run sudo grub-mkconfig -o /boot/grub/grub.cfg
-        if (( ! DRY_RUN )) && ! sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg; then
+        # Not if the user kept a unified image: then there is no such entry
+        if (( ! DRY_RUN )) && [[ -x /etc/grub.d/10_linux ]] && ! sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg; then
             die "GRUB has no entry for the kernel — do NOT reboot until this is fixed"
         fi
         if (( ! DRY_RUN )) && ! sudo grep -q 'themes/poly-dark' /boot/grub/grub.cfg; then

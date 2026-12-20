@@ -1,6 +1,6 @@
 # conf/ — Veonar's system configuration
 
-Files here mirror `/etc`: `conf/ufw/ufw.conf` → `/etc/ufw/ufw.conf`, `conf/pam.d/greetd` → `/etc/pam.d/greetd`, and so on.
+Files here mirror `/etc`: `conf/gtk-3.0/settings.ini` → `/etc/gtk-3.0/settings.ini`, `conf/pacman.d/veonar.conf` → `/etc/pacman.d/veonar.conf`, and so on.
 They are root-owned system files, so the installer **copies** them (no symlinks).
 
 Nvidia-specific files live in `nvidia/` (e.g. `nvidia/modprobe.d/nvidia.conf` → `/etc/modprobe.d/nvidia.conf`).
@@ -16,14 +16,10 @@ Nvidia-specific files live in `nvidia/` (e.g. `nvidia/modprobe.d/nvidia.conf` �
 | `dconf/profile/user`, `dconf/db/local.d/00-veonar` | Desktop defaults (gsettings): GTK/icon/cursor theme, dark mode, kitty as nemo's terminal | System-wide; a user's own settings win. The installer runs `dconf update`. |
 | `systemd/system/grub-btrfsd.service.d/veonar.conf` | Rebuilds GRUB's snapshot menu at every boot | Covers reboots right after a pacman run |
 | `pacman.d/hooks/veonar-papirus-folders.hook` | Restores the folder color after `papirus-icon-theme` updates | Uses the bundled `bin/papirus-folders`; color is set by step `extras` |
-| `mkinitcpio.d/linux.preset` | Classic `initramfs-linux.img`, no UKI | archinstall writes a UKI-only preset; GRUB snapshot entries need the image |
 | `mkinitcpio.conf.d/veonar.conf` | Classic `udev`-based hooks + `grub-btrfs-overlayfs` (bootable snapshots) | Read after `/etc/mkinitcpio.conf`. Nvidia modules: `nvidia/mkinitcpio.conf.d/nvidia.conf` |
 | `default/grub.d/veonar.cfg` | `GRUB_THEME` (poly-dark) | Read after `/etc/default/grub`, so kernel options there stay. Theme files: `theme/grub/poly-dark/` |
-| `pam.d/greetd` | gnome-keyring unlocks at login | |
 | `veonar/greetd.toml` | Starts Veonar's login screen (`bin/veonar-greeter`, `core/greeter/`) | Used instead of `/etc/greetd/config.toml`. Falls back to tuigreet; the file says how to switch back for good |
 | `systemd/system/greetd.service.d/veonar.conf` | Starts greetd with `/etc/veonar/greetd.toml`; plain text login on the first screen if it can't start | |
-| `snapper/configs/root`, `snapper/configs/home` | root: 20 pacman snapshots; home: timeline (24 hourly, 7 daily, 4 weekly); quotas off | Snapshots live in top-level subvolumes; rollback: `docs/snapshots.md` |
-| `ufw/ufw.conf` | Firewall enabled | Your own rules (`ufw/user.rules`) stay out |
 | `modules-load.d/i2c.conf` | Loads `i2c-dev` | Needed by ddcutil |
 
 Not tracked on purpose:
@@ -40,7 +36,7 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 2. Where a program also reads an extra file, Veonar ships that one and leaves Arch's alone.
 3. For the rest, a Veonar command makes the change: once when installing, later only after asking. A package update never does it by itself.
 
-`install.sh` follows rule 2 already. For rule 3 the command is `veonar-setup`. So far it does `pacman.conf`; `install.sh` still copies the others. On systems set up before, it puts the originals back for the files it no longer replaces.
+`install.sh` follows rule 2 already. For rule 3 the command is `veonar-setup`, which `install.sh` runs too. On systems set up before, it puts the originals back for the files it no longer replaces.
 
 | File | Rule | How |
 |---|---|---|
@@ -48,11 +44,11 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 | `mkinitcpio.conf` | 2 | `HOOKS` in `/etc/mkinitcpio.conf.d/veonar.conf`, which is read after the main file. Same package as the dependency on `grub-btrfs`: without its hook no initramfs can be built |
 | `default/grub` | 2 | The theme in `/etc/default/grub.d/veonar.cfg`. Kernel options set by archinstall or the user stay |
 | `greetd/config.toml` | 2 | A config of our own, named with `--config` in our drop-in for `greetd.service` |
-| `pam.d/greetd` | 3 | Two lines for GNOME Keyring |
-| `pacman.conf` | 3 | `veonar-setup`: one line that loads `/etc/pacman.d/veonar*.conf`, and `[multilib]` if it isn't on yet |
-| `ufw/ufw.conf` | 3 | `ufw enable`, ufw's own command |
-| `mkinitcpio.d/linux.preset` | 3 | Made by mkinitcpio and changed by archinstall |
-| `snapper/configs/*` | 3 | `snapper create-config`, then our values with `snapper set-config` |
+| `pam.d/greetd` | 3 | `veonar-setup login`: two optional lines for GNOME Keyring. If it fails, the login still works |
+| `pacman.conf` | 3 | `veonar-setup pacman`: one line that loads `/etc/pacman.d/veonar*.conf`, and `[multilib]` if it isn't on yet |
+| `ufw/ufw.conf` | 3 | `veonar-setup firewall`: `ufw enable`, ufw's own command |
+| `mkinitcpio.d/linux.preset` | 3 | `veonar-setup startup`: a classic image instead of a unified one (UKI), which GRUB's snapshot entries need. Also switches GRUB's entries |
+| `snapper/configs/*` | 3 | `veonar-setup snapshots`: creates them with our values (/: 20 pacman snapshots; /home: 24 hourly, 7 daily, 4 weekly). Existing ones stay as they are |
 | `conf.d/snapper` | not needed | `snapper create-config` adds the names itself |
 | `snap-pac.ini` | not needed | Same as the defaults, except that their descriptions are better: they name the command and the packages |
 | `libvirt/libvirtd.conf` | not needed | libvirt ignores both settings when started through its socket, as here. Its polkit rule already lets the group `libvirt` in |

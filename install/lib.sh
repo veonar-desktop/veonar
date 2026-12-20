@@ -47,6 +47,14 @@ install_system_file() {
     if [[ ${DRY_RUN:-0} -eq 1 ]]; then info "would install $dest"; else ok "installed $dest"; fi
 }
 
+# veonar_setup PART...  — the changes to other packages' files. It shows them and asks.
+veonar_setup() {
+    local options=()
+    if (( ${DRY_RUN:-0} )); then options+=(--dry-run); fi
+    if (( ${ASSUME_YES:-0} )); then options+=(--yes); fi
+    "$VEONAR_DIR/bin/veonar-setup" "${options[@]}" "$@"
+}
+
 # changed PATTERN  — true if any changed file matches the glob PATTERN.
 changed() {
     local f

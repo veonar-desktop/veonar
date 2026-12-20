@@ -55,8 +55,8 @@ done
 while IFS= read -r -d '' f; do
     rel=${f#"$repo/conf/"}
     case $rel in
-        README.md|default/grub.d/*|mkinitcpio.conf.d/*|mkinitcpio.d/*) continue ;;
-        snapper/*|systemd/system/grub-btrfsd*) continue ;;
+        README.md|default/grub.d/*|mkinitcpio.conf.d/*) continue ;;
+        systemd/system/grub-btrfsd*) continue ;;
     esac
     install -D -m 644 "$f" "$root/etc/$rel"
 done < <(find "$repo/conf" -type f -print0)
