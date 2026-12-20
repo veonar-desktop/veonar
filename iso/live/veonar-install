@@ -18,6 +18,14 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+# As root before archinstall loads: it opens its log in /var/log/archinstall right away
+if os.geteuid() != 0 and '--check' not in sys.argv:
+	os.execvp('sudo', ['sudo', sys.executable, *sys.argv])
+# The live user doesn't exist in the new system: tools there that look up who ran sudo
+# (papirus-folders, for one) fail on it
+for name in ('SUDO_USER', 'SUDO_UID', 'SUDO_GID', 'SUDO_COMMAND', 'SUDO_HOME'):
+	os.environ.pop(name, None)
+
 from archinstall.lib.authentication.authentication_handler import AuthenticationHandler
 from archinstall.lib.disk.device_handler import device_handler
 from archinstall.lib.disk.filesystem import FilesystemHandler
@@ -148,6 +156,8 @@ class VeonarMenu(AbstractMenu[None]):
 
 	# What is still missing; empty when it can be installed
 	def missing(self) -> list[str]:
+		# archinstall keeps what was chosen on the menu's entries until it closes: take it now
+		self.sync_all_to_config()
 		out = []
 		if self._choices.disk is None:
 			out.append('Disk: which one Veonar goes on')
@@ -316,7 +326,8 @@ def copy_networks() -> int:
 	return count
 
 
-def install(c: SimpleNamespace) -> None:
+def install(c: SimpleNamespace) -> bool:
+	"""True when Arch and Veonar are both installed."""
 	disk_config = disk_layout(c.disk)
 	locale = LocaleConfiguration(c.keyboard['layout'], c.language, 'UTF-8')
 	auth = AuthenticationConfiguration(users=[c.account])
@@ -344,19 +355,40 @@ def install(c: SimpleNamespace) -> None:
 		except (OSError, subprocess.CalledProcessError) as err:
 			print(f'\nArch is installed, but Veonar is NOT: {err}')
 			print(f'Restart without the USB stick, log in as {c.account.username} and run:\n  {START_LINE}\n')
-			return
+			return False
 
 	print(f'\nVeonar is installed. Restart without the USB stick, and log in as {c.account.username}.')
 	if networks:
 		print(f'Your {networks} saved network connection(s) came along.')
+	return True
+
+
+def finish(installed: bool) -> None:
+	"""The window closes when this ends: wait, so the last lines can be read."""
+	print()
+	if installed:
+		print('==> Veonar is installed.')
+		print('    Take out the USB stick, then restart.')
+		try:
+			answer = input('    Restart now? [Y/n] ').strip().lower()
+		except EOFError:
+			return
+		if answer in ('', 'y', 'yes'):
+			subprocess.run(['umount', '-R', str(TARGET)], check=False)
+			subprocess.run(['systemctl', 'reboot'], check=False)
+		return
+	print('==> The installation did not finish. The lines above say why;')
+	print('    the whole log: /var/log/archinstall/install.log')
+	try:
+		input('    Press Enter to close this window. ')
+	except EOFError:
+		pass
 
 
 def main() -> int:
 	if not Path('/etc/veonar/live').exists() and '--check' not in sys.argv:
 		print('veonar-install only runs on the Veonar live system.', file=sys.stderr)
 		return 1
-	if os.geteuid() != 0 and '--check' not in sys.argv:
-		os.execvp('sudo', ['sudo', sys.executable, *sys.argv])
 
 	choices = SimpleNamespace(
 		disk=None,
@@ -377,8 +409,18 @@ def main() -> int:
 	if tui.run(menu) is None:
 		print('Nothing was changed.')
 		return 0
-	install(choices)
-	return 0
+	try:
+		installed = install(choices)
+	except SystemExit:
+		raise    # aborted at the countdown: nothing was changed
+	except BaseException:
+		# The error first, then wait, so it can be read before the window closes
+		import traceback
+		traceback.print_exc()
+		finish(False)
+		return 1
+	finish(installed)
+	return 0 if installed else 1
 
 
 if __name__ == '__main__':
