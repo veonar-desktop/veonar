@@ -44,7 +44,7 @@ As in the [README](../README.md#install). Say no to `nvidia` and `ai`. Run `./in
 - `systemctl --failed` lists nothing
 - `sudo ufw status` says active, and `sudo snapper list-configs` shows `root` and `home`
 - After `sudo pacman -Syu` with an update, `sudo snapper list` has two new snapshots
-- `nerdctl run --rm hello-world` works
+- `nerdctl run --rm hello-world` works, if you chose `containers`
 - Going back works: [snapshots.md](snapshots.md)
 
 Not a fault in a virtual machine: the bar may show no temperature, because there is no sensor.

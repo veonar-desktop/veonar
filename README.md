@@ -18,7 +18,7 @@ The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 - **Snapshots:** btrfs snapshots before and after every `pacman` run, bootable from GRUB, with `veonar-rollback` to go back for good ([how it works](docs/snapshots.md))
 - **Firefox with profiles:** private by default, in Veonar's colors, and a window to create, clone, export and import profiles ([how it works](docs/firefox.md))
 - **Terminal:** kitty, zsh, tmux and a configured Neovim
-- **Containers and VMs:** rootless containerd with `nerdctl`, and libvirt
+- **Containers and VMs**, if you want them: rootless containerd with `nerdctl`, and libvirt
 - **No AUR:** everything comes from Arch's own repositories
 
 ## Install
@@ -41,14 +41,15 @@ Then reboot. From then on, Veonar's settings are updated together with the syste
 The installer can be run again at any time. Config files it replaces are kept with the ending `.veonar-bak`. It asks about the optional groups, or you can name them:
 
 ```bash
-./install.sh --with nvidia,dev
+./install.sh --with nvidia,containers
 ```
 
 | Group | |
 |---|---|
 | `nvidia` | Nvidia driver and settings (suggested if an Nvidia card is found) |
 | `ai` | AI and local models, needs `nvidia` |
-| `dev` | Development tools |
+| `containers` | Containers with `nerdctl`, without Docker |
+| `virtualization` | Virtual machines with virt-manager |
 | `creative` | Creative apps |
 | `gaming` | Steam, Protontricks, MangoHud and LACT |
 | `mail` | Mail |

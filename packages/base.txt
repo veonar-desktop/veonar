@@ -102,29 +102,19 @@ chromium
 firefox
 webapp-manager
 
-# --- containers (replace Docker) ---
-nerdctl
-containerd
-cni-plugins
-buildkit
-rootlesskit
-slirp4netns
-
-# --- javascript ---
+# --- development ---
+code
+lazygit
+git-delta
+uv
+ipython
 nodejs
 npm
-
-# --- virtualization ---
-qemu-full
-libvirt
-libvirt-python
-virt-manager
-virt-viewer
-edk2-ovmf
-swtpm
-dnsmasq
-guestfs-tools
-libguestfs
+pnpm
+fnm
+hyperfine
+perf
+android-tools
 
 # --- theme (colors: theme/gtk, theme/qt) ---
 # The Bibata cursor is bundled: theme/cursors/

@@ -22,7 +22,7 @@ later builds are faster. The `build` step is only needed the first time and afte
 | | |
 |---|---|
 | `… run --rm builder --packages` | Only print the package list |
-| `… run --rm builder --with fonts,dev` | Add optional groups from `packages/` |
+| `… run --rm builder --with fonts,containers` | Add optional groups from `packages/` |
 | `iso/run-vm.sh` | Boot the newest ISO in a virtual machine (`--disk` adds a test disk). It gets all keyboard shortcuts while the mouse is over it |
 
 ## Install from it

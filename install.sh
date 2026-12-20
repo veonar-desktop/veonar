@@ -6,7 +6,7 @@
 #   --dry-run          print every action, change nothing
 #   --yes              accept the default answer to every question
 #   --with g1,g2       optional groups to install (skips the questions),
-#                      e.g. --with nvidia,dev  (see packages/*.txt)
+#                      e.g. --with nvidia,containers  (see packages/*.txt)
 #   --personal [FROM]  afterwards, add your own things with bin/veonar-personal. FROM is a
 #                      folder or a git address; default: the folder veonar-personal next to
 #                      this one, or the one used last time (docs/personal.md)

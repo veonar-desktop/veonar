@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install/packages.sh — install Veonar's packages from packages/*.txt
 
-OPTIONAL_GROUPS=(nvidia ai dev creative gaming mail tailscale fonts)
+OPTIONAL_GROUPS=(nvidia ai containers virtualization creative gaming mail tailscale fonts)
 
 # Fills SELECTED_GROUPS from --with, or by asking.
 select_groups() {
@@ -9,18 +9,27 @@ select_groups() {
     if [[ -n ${WITH_GROUPS:-} ]]; then
         IFS=, read -r -a SELECTED_GROUPS <<< "$WITH_GROUPS"
     else
-        local has_nvidia=n group default
+        local has_nvidia=n group default names
         # PCI vendor 0x10de = NVIDIA (no lspci needed)
         grep -qs 0x10de /sys/bus/pci/devices/*/vendor && has_nvidia=y
         for group in "${OPTIONAL_GROUPS[@]}"; do
             default=n
             [[ $group == nvidia ]] && default=$has_nvidia
+            # Already there, for example from an earlier run
+            mapfile -t names < <(read_list "$VEONAR_DIR/packages/$group.txt" official)
+            if pacman -T "${names[@]}" >/dev/null 2>&1; then default=y; fi
             confirm "Install optional group '$group'? ($(head -1 "$VEONAR_DIR/packages/$group.txt" | sed 's/^# //'))" "$default" \
                 && SELECTED_GROUPS+=("$group")
         done
     fi
 
     local g
+    for g in "${!SELECTED_GROUPS[@]}"; do
+        if [[ ${SELECTED_GROUPS[g]} == dev ]]; then
+            info "group 'dev' is always installed now"
+            unset "SELECTED_GROUPS[g]"
+        fi
+    done
     for g in "${SELECTED_GROUPS[@]}"; do
         [[ -f $VEONAR_DIR/packages/$g.txt ]] || die "unknown group: $g"
     done

@@ -1,0 +1,10 @@
+# Optional: containers with nerdctl, without Docker
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- containers ---
+nerdctl
+containerd
+cni-plugins
+buildkit
+rootlesskit
+slirp4netns
