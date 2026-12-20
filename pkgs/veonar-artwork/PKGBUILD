@@ -11,6 +11,7 @@ arch=('any')
 url="https://veonar.io"
 # Veonar's own files and the bundled Bibata cursor have the same license.
 license=('GPL-3.0-or-later')
+depends=('hicolor-icon-theme')    # the icon folders the logo goes into
 makedepends=('git')
 # They install the same cursor folder.
 conflicts=('bibata-cursor-theme' 'bibata-cursor-theme-bin')
