@@ -1,6 +1,6 @@
 # Keys
 
-`veonar.asc` is the public key of Veonar's packages. They aren't published yet; once they are, pacman only installs them if they are signed with it.
+`veonar.asc` is the public key of Veonar's packages. pacman only installs them if they are signed with it.
 
 ```
 Veonar Packages <packages@veonar.io>
@@ -12,5 +12,7 @@ To compare it with the file:
 ```bash
 gpg --show-keys keys/veonar.asc
 ```
+
+The package `veonar-keyring` brings this key, and later changes to it, to your system.
 
 The main key is kept offline and never signs packages itself. A subkey does that: it expires after two years, and can be replaced without anyone having to trust a new key.

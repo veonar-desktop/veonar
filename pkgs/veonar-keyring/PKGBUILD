@@ -1,0 +1,46 @@
+# Maintainer: flouda
+#
+# The public key Veonar's packages are signed with. Users get a new signing subkey, or a new
+# expiry date, as a normal update of this package.
+#
+# After changing keys/veonar.asc: set pkgver to today's date.
+
+pkgname=veonar-keyring
+pkgver=20261220
+pkgrel=1
+pkgdesc="The key Veonar's packages are signed with"
+arch=('any')
+url="https://veonar.io"
+license=('GPL-3.0-or-later')
+depends=('pacman')
+makedepends=('git')
+install=veonar-keyring.install
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+# The main key, as in keys/README.md. It never changes; only its subkeys do.
+_mainkey=4F98A6FA852946147257CFEED2FA34F00591F225
+
+build() {
+    export GNUPGHOME="$srcdir/gnupg"
+    install -d -m 700 "$GNUPGHOME"
+    gpg --batch --yes --output veonar.gpg --dearmor veonar/keys/veonar.asc
+    echo "$_mainkey:4:" > veonar-trusted
+}
+
+check() {
+    export GNUPGHOME="$srcdir/gnupg"
+    local keys
+    keys=$(gpg --batch --show-keys --with-colons veonar.gpg)
+
+    # Exactly one main key, and the right one
+    [[ $(grep -c '^pub:' <<< "$keys") == 1 ]]
+    [[ $(awk -F: '/^fpr:/ {print $10; exit}' <<< "$keys") == "$_mainkey" ]]
+    # Nothing secret, and a subkey that can sign and is neither expired nor revoked
+    [[ -z $(grep -E '^(sec|ssb):' <<< "$keys") ]]
+    awk -F: '/^sub:/ && $2 !~ /[er]/ && $12 ~ /s/ {found=1} END {exit !found}' <<< "$keys"
+}
+
+package() {
+    install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings" veonar.gpg veonar-trusted
+}

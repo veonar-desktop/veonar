@@ -1,0 +1,14 @@
+# Hands the key to pacman, like archlinux-keyring does. Without a pacman keyring yet (a new
+# system being put together), `pacman-key --populate` does it later.
+
+post_upgrade() {
+    if usr/bin/pacman-key -l >/dev/null 2>&1; then
+        usr/bin/pacman-key --populate veonar
+    fi
+}
+
+post_install() {
+    if [ -x usr/bin/pacman-key ]; then
+        post_upgrade
+    fi
+}
