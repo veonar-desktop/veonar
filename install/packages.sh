@@ -138,13 +138,10 @@ step_packages() {
     local lists=("$VEONAR_DIR/packages/base.txt" "$VEONAR_DIR/packages/terminal.txt")
     local g
     for g in "${SELECTED_GROUPS[@]}"; do lists+=("$VEONAR_DIR/packages/$g.txt"); done
-    local own=$PERSONAL_DIR/packages.txt
-    if (( ${PERSONAL:-0} )) && [[ -f $own ]]; then lists+=("$own"); fi
 
     local official=() aur=() f
     for f in "${lists[@]}"; do
         mapfile -t -O "${#official[@]}" official < <(read_list "$f" official)
-        [[ $f == "$own" ]] && continue
         mapfile -t -O "${#aur[@]}" aur < <(read_list "$f" aur)
     done
     info "${#official[@]} packages from the official repos"
@@ -158,7 +155,7 @@ step_packages() {
         official+=(veonar-nvidia)
     fi
 
-    # Veonar uses no AUR. Only your own packages.txt (--personal) may list AUR packages.
+    # Veonar uses no AUR. Only your own packages.txt (veonar-personal) may list AUR packages.
     (( ${#aur[@]} == 0 )) || die "AUR packages in Veonar's lists: ${aur[*]}"
 
     # An earlier version of this file names a command in /usr/local/bin, and pacman would keep it.

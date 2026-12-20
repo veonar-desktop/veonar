@@ -13,7 +13,7 @@
 #   login       unlock GNOME Keyring with the login password
 #   firewall    turn ufw on
 #   startup     a classic startup image, which GRUB's snapshot entries need
-#   home        the small files in your home folder that load Veonar's settings
+#   home        your own settings files, and the tested versions of Neovim's plugins
 
 set -euo pipefail
 
@@ -459,45 +459,88 @@ move_aside() {
     info "kept the old one: $to"
 }
 
-setup_starter() {
-    local starter=$1 file=$HOME/${1#/etc/skel/} old='' question
-    local name="~/${1#/etc/skel/}"
-    [[ -f $starter ]] || return 0    # removed from /etc/skel on purpose
+# Some of the files are short ones that load Veonar's settings; each says so in its first line.
+# The others are copies that belong to the user as soon as they exist.
+is_starter() { head -n 1 -- "$1" | grep -q 'updated with the system'; }
 
-    if [[ -e $file ]]; then
-        # Also if a folder on the way is a link, as with veonar-dev: never write through it.
-        if [[ $(realpath -- "$file") != "$(realpath -- "$HOME")/${1#/etc/skel/}" ]]; then
-            ok "$name is a link of yours"
-            return
-        fi
-        if loads_defaults "$starter" "$file"; then ok "$name loads Veonar's settings"; return; fi
-        old=$file
-        question="Use Veonar's settings? Your file is kept as ${file##*/}.veonar-bak"
-        info "$name is your own, and doesn't load Veonar's settings. This would:"
-    else
-        old=$(dead_link "$file")
-        question="Create it?"
-        info "$name is missing${old:+ (${old/#"$HOME"/\~} is a link to nowhere)}. It loads Veonar's settings:"
-    fi
+# True if FILE is reached through a link, as with veonar-dev: never write through it.
+through_link() { [[ $(realpath -- "$1") != "$(realpath -- "$HOME")/${1#"$HOME"/}" ]]; }
+
+# An own file in the place of a starter
+replace_starter() {
+    local starter=$1 file=$2 name=$3
+    info "$name is your own, and doesn't load Veonar's settings. This would:"
     sed 's/^/       /' "$starter"
-    confirm "$question" || return 0
-    if [[ -n $old ]]; then move_aside "$old"; fi
+    confirm "Use Veonar's settings? Your file is kept as ${file##*/}.veonar-bak" || return 0
+    move_aside "$file"
     install -D -m 644 -- "$starter" "$file" || die "could not write $file"
     ok "$name loads Veonar's settings now"
 }
 
+create_missing() {
+    local starter file dead
+    info "these are missing:"
+    for starter in "$@"; do printf '       ~/%s\n' "${starter#/etc/skel/}"; done
+    confirm "Create them, with Veonar's settings?" || return 0
+    for starter in "$@"; do
+        file=$HOME/${starter#/etc/skel/}
+        dead=$(dead_link "$file")    # its folder, or the file itself
+        if [[ -n $dead ]]; then move_aside "$dead"; fi
+        install -D -m 644 -- "$starter" "$file" || die "could not write $file"
+    done
+    ok "created"
+}
+
+# Neovim's plugins, in the versions tested with Veonar
+setup_plugins() {
+    local name now new script=/usr/share/veonar/nvim/tested-plugins.lua starter=/etc/skel/.config/nvim/init.lua
+    local tested=/etc/skel/.config/nvim/nvim-pack-lock.json own=$HOME/.config/nvim list
+    if [[ ! -f $script || ! -f $starter || ! -f $tested || ! -f $own/nvim-pack-lock.json || ! -f $own/init.lua ]]; then return; fi
+    if through_link "$own/nvim-pack-lock.json" || ! loads_defaults "$starter" "$own/init.lua"; then return; fi
+    if ! command -v nvim >/dev/null || ! command -v git >/dev/null; then return; fi
+
+    if ! list=$(nvim -l "$script" list "$tested" 2>"$tmp/plugins"); then
+        warn "can't compare Neovim's plugins: $(tail -n 1 "$tmp/plugins")"
+        return
+    fi
+    if [[ -z $list ]]; then ok "Neovim's plugins: no newer tested versions"; return; fi
+    info "Neovim's plugins with a newer version that is tested with Veonar:"
+    while read -r name now new; do printf '       %-24s %s → %s\n' "$name" "$now" "$new"; done <<< "$list"
+    confirm "Update these plugins?" || return 0
+    if nvim -l "$script" apply "$tested" > "$tmp/plugins" 2>&1; then
+        ok "done. Restart Neovim if it's open"
+    else
+        warn "$(grep -o 'not updated: .*' "$tmp/plugins" || tail -n 1 "$tmp/plugins")"
+        warn "is there a connection? Try again with: veonar-setup home"
+    fi
+}
+
 part_home() {
     step "Home folder"
-    local starters starter
+    local starters starter file name missing=() linked=0 yours=0
     mapfile -t starters < <(starter_files)
     if (( ! ${#starters[@]} )); then info "veonar-core isn't installed"; return; fi
-    for starter in "${starters[@]}"; do setup_starter "$starter"; done
+    for starter in "${starters[@]}"; do
+        file=$HOME/${starter#/etc/skel/} name="~/${starter#/etc/skel/}"
+        if [[ ! -f $starter ]]; then continue; fi    # removed from /etc/skel on purpose
+        if [[ ! -e $file ]]; then missing+=("$starter")
+        elif through_link "$file"; then linked=$((linked + 1))
+        elif ! is_starter "$starter"; then yours=$((yours + 1))
+        elif loads_defaults "$starter" "$file"; then ok "$name loads Veonar's settings"
+        else replace_starter "$starter" "$file" "$name"
+        fi
+    done
+    if (( linked )); then ok "links stay as they are ($linked)"; fi
+    if (( yours )); then ok "files that are yours stay as they are ($yours)"; fi
+    if (( ${#missing[@]} )); then create_missing "${missing[@]}"; fi
 
     # The shell needs no file here. An own copy would hide every update of it.
     local own=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell
     if [[ -e $own/shell.qml && ! -L $own ]]; then
         warn "$own is used instead of Veonar's shell, and gets no updates"
     fi
+
+    setup_plugins
 }
 
 for part in "${parts[@]}"; do "part_$part"; done

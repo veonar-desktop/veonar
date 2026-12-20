@@ -7,9 +7,9 @@
 #   --yes              accept the default answer to every question
 #   --with g1,g2       optional groups to install (skips the questions),
 #                      e.g. --with nvidia,dev  (see packages/*.txt)
-#   --personal [FROM]  also use your own additions. FROM is a folder or a git address to
-#                      clone; default: the folder veonar-personal next to this one
-#                      (docs/personal.md)
+#   --personal [FROM]  afterwards, add your own things with bin/veonar-personal. FROM is a
+#                      folder or a git address; default: the folder veonar-personal next to
+#                      this one, or the one used last time (docs/personal.md)
 #   --only s1,s2       run only these steps (checks always runs)
 #   -h, --help         show this help
 #
@@ -21,7 +21,7 @@ set -euo pipefail
 VEONAR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export VEONAR_DIR
 
-DRY_RUN=0 ASSUME_YES=0 WITH_GROUPS='' ONLY_STEPS='' PERSONAL=0 PERSONAL_FROM='' PERSONAL_DIR=''
+DRY_RUN=0 ASSUME_YES=0 WITH_GROUPS='' ONLY_STEPS='' PERSONAL=0 PERSONAL_FROM=''
 STEPS=(packages system links services extras)
 
 usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
@@ -55,14 +55,11 @@ source "$VEONAR_DIR/install/links.sh"
 source "$VEONAR_DIR/install/services.sh"
 # shellcheck source=install/extras.sh
 source "$VEONAR_DIR/install/extras.sh"
-# shellcheck source=install/personal.sh
-source "$VEONAR_DIR/install/personal.sh"
 
 # ---- main --------------------------------------------------------------------
 if (( DRY_RUN )); then warn "dry-run: nothing will be changed"; fi
 
 step_checks
-if (( PERSONAL )); then find_personal "$PERSONAL_FROM"; fi
 
 for s in "${STEPS[@]}"; do
     if [[ -n $ONLY_STEPS && ",$ONLY_STEPS," != *",$s,"* ]]; then
@@ -70,6 +67,14 @@ for s in "${STEPS[@]}"; do
     fi
     "step_$s"
 done
+
+if (( PERSONAL )); then
+    beside=${VEONAR_DIR%/*}/veonar-personal own=()
+    if [[ -n $PERSONAL_FROM ]]; then own=("$PERSONAL_FROM" "$beside"); elif [[ -d $beside ]]; then own=("$beside"); fi
+    if (( DRY_RUN )); then own+=(--dry-run); fi
+    if (( ASSUME_YES )); then own+=(--yes); fi
+    "$VEONAR_DIR/bin/veonar-personal" "${own[@]}"
+fi
 
 # Put there by veonar-install (iso/live/first-login.sh): no longer needed after a full run.
 first_login=/etc/profile.d/veonar-first-login.sh

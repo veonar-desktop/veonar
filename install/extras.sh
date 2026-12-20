@@ -17,16 +17,13 @@ link_editor() {
 }
 
 # VS Code (Code-OSS, Open VSX) extensions from dotfiles/code/extensions-*.txt.
-# base + dev whenever `code` is installed (it comes with the dev group); with --personal also the
-# code/extensions.txt in your own folder.
+# base + dev whenever `code` is installed (it comes with the dev group).
 install_code_extensions() {
     if ! command -v code >/dev/null; then
         info "VS Code not installed — skipping extensions"
         return
     fi
     local lists=("$VEONAR_DIR"/dotfiles/code/extensions-{base,dev}.txt) have=() want=() l ext
-    local own=$PERSONAL_DIR/code/extensions.txt
-    if (( ${PERSONAL:-0} )) && [[ -f $own ]]; then lists+=("$own"); fi
     mapfile -t have < <(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]')
     for l in "${lists[@]}"; do
         while IFS= read -r ext; do

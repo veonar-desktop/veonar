@@ -9,7 +9,7 @@
 #   --dry-run                only show what would change
 #   --yes                    don't ask
 #
-# Only for your account. Own links, as those of `install.sh --personal`, stay as they are.
+# Only for your account. Own links, as those of veonar-personal, stay as they are.
 # The login screen, the commands and the files in /etc always come from the packages.
 
 set -euo pipefail

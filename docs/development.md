@@ -12,7 +12,7 @@ veonar-dev off                 # back to the packages
 It shows every change and asks first; `--dry-run` only shows them. After `on` or `off`, press CTRL + ALT + R to restart the shell, then log out and in again.
 
 - What was in a link's place is kept next to it as `….veonar-dev-bak`. `off` puts it back.
-- Links of your own stay, for example those of [`install.sh --personal`](personal.md).
+- Links of your own stay, for example those of [`veonar-personal`](personal.md).
 - `off` keeps a link as long as no installed package has anything to replace it.
 - It never updates or deletes the repository. That's up to you: `git pull`.
 

@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# veonar-personal — add your own packages, links and settings to Veonar, from one folder that
+# you can take to every computer. Shows what is missing and asks first. Safe to run again.
+#
+#   veonar-personal                     the folder used last time
+#   veonar-personal FOLDER              use this folder from now on
+#   veonar-personal ADDRESS [FOLDER]    get it from a git address first (default: ~/veonar-personal)
+#   --dry-run                           only show what would change
+#   --yes                               accept the default answer to every question
+#
+# It can install any package and run its own script: only use a folder you trust.
+# What can be in it: https://git.flouda.net/veonar/veonar/src/branch/main/docs/personal.md
+
+set -euo pipefail
+
+REMEMBER=$HOME/.config/veonar/personal    # a link to the folder
+
+# ---- helpers; aur.sh may use them too ----------------------------------------------
+if [[ -t 1 ]]; then
+    bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+else
+    bold='' green='' yellow='' red='' reset=''
+fi
+step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
+ok()   { printf '%s  ok%s %s\n' "$green" "$reset" "$*"; }
+info() { printf '  -> %s\n' "$*"; }
+warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
+die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
+short() { printf '%s' "${1/#"$HOME"\//\~/}"; }
+
+# run CMD... — or only print it in a dry-run
+run() {
+    if (( DRY_RUN )); then printf '%s  [dry-run]%s %s\n' "$yellow" "$reset" "$*"; else "$@"; fi
+}
+
+# confirm QUESTION [y|n] — the default is y. A dry-run goes on, so it can show everything.
+confirm() {
+    local default=${2:-y} hint='[Y/n]' answer
+    if [[ $default == n ]]; then hint='[y/N]'; fi
+    if (( DRY_RUN )); then info "would ask: $1"; return 0; fi
+    if (( ASSUME_YES )); then [[ $default == y ]]; return; fi
+    read -r -p "  ?? $1 $hint " answer
+    [[ ${answer:-$default} =~ ^[Yy] ]]
+}
+
+# read_list FILE [official|aur] — package names; "# AUR" at the end of a line marks those
+read_list() {
+    local line name
+    while IFS= read -r line || [[ -n $line ]]; do
+        name=${line%%#*}
+        name=${name//[[:space:]]/}
+        [[ -n $name ]] || continue
+        if [[ $line == *'# AUR'* ]]; then
+            if [[ ${2:-official} == aur ]]; then printf '%s\n' "$name"; fi
+        elif [[ ${2:-official} == official ]]; then printf '%s\n' "$name"
+        fi
+    done < "$1"
+}
+
+usage() { sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+DRY_RUN=0 ASSUME_YES=0 args=()
+while (( $# )); do
+    case $1 in
+        --dry-run) DRY_RUN=1 ;;
+        --yes)     ASSUME_YES=1 ;;
+        -h|--help) usage; exit 0 ;;
+        -*)        usage >&2; die "unknown option: $1" ;;
+        *)         args+=("$1") ;;
+    esac
+    shift
+done
+[[ $EUID -ne 0 ]] || die "run this as your normal user, it uses sudo when needed"
+
+# ---- the folder ----------------------------------------------------------------------
+is_git_address() { [[ $1 == *://* || $1 =~ ^[^/]+@[^/]+:.+ ]]; }
+
+# The folder used last time. Before veonar-personal, install.sh only made the links.
+last_folder() {
+    local link to
+    if [[ -d $REMEMBER ]]; then realpath -- "$REMEMBER"; return; fi
+    for link in "$HOME"/.config/veonar/*; do
+        [[ -L $link ]] || continue
+        to=$(readlink -- "$link")
+        if [[ -f ${to%/*}/links.txt ]]; then printf '%s\n' "${to%/*}"; return; fi
+    done
+    return 1
+}
+
+# Sets PERSONAL_DIR.
+find_folder() {
+    local from=${args[0]:-} into=${args[1]:-$HOME/veonar-personal} known
+    known=$(last_folder) || known=''
+    if [[ -z $from ]]; then
+        if [[ -n $known ]]; then PERSONAL_DIR=$known; ok "using $(short "$known")"; return; fi
+        if (( ASSUME_YES || DRY_RUN )); then die "name a folder or a git address"; fi
+        read -r -p "  ?? Where are your additions? A folder or a git address: " from
+        from=${from/#\~\//$HOME/}
+        [[ -n $from ]] || die "no folder or git address given"
+    fi
+
+    PERSONAL_DIR=$from
+    if is_git_address "$from"; then
+        PERSONAL_DIR=$(realpath -ms -- "$into")
+        if [[ -e $PERSONAL_DIR ]]; then
+            warn "$(short "$PERSONAL_DIR") exists already: using it as it is, nothing fetched"
+        else
+            warn "this can install any package and run its own script (aur.sh): only use what you trust"
+            confirm "Get $from into $(short "$PERSONAL_DIR")?" || exit 0
+            if (( DRY_RUN )); then info "a dry-run can't show what is in it"; exit 0; fi
+            command -v git >/dev/null || die "this needs git: sudo pacman -S git"
+            git clone -- "$from" "$PERSONAL_DIR" || die "could not get $from"
+        fi
+    fi
+    [[ -d $PERSONAL_DIR ]] || die "no such folder: $PERSONAL_DIR"
+    PERSONAL_DIR=$(realpath -s -- "$PERSONAL_DIR")    # links need the full path
+    ok "using $(short "$PERSONAL_DIR")"
+    if [[ $(realpath -- "$PERSONAL_DIR") == "$(realpath -m -- "${known:-/}")" ]]; then return; fi
+    confirm "Use it from now on? Look at its files first if it isn't yours" || exit 0
+}
+
+remember_folder() {
+    if [[ -L $REMEMBER && $(readlink -- "$REMEMBER") == "$PERSONAL_DIR" ]]; then return; fi
+    if [[ -e $REMEMBER && ! -L $REMEMBER ]]; then
+        warn "$(short "$REMEMBER") isn't a link, so this folder isn't remembered"
+        return
+    fi
+    run mkdir -p -- "${REMEMBER%/*}"
+    run ln -sfnT -- "$PERSONAL_DIR" "$REMEMBER"
+}
+
+# ---- packages ---------------------------------------------------------------------------
+add_packages() {
+    local wanted missing
+    [[ -f $PERSONAL_DIR/packages.txt ]] || return 0
+    step "Your packages"
+    mapfile -t wanted < <(read_list "$PERSONAL_DIR/packages.txt")
+    if (( ! ${#wanted[@]} )); then ok "none from Arch's repositories"; return; fi
+    missing=$(pacman -T "${wanted[@]}") || true    # fails if some are missing
+    if [[ -z $missing ]]; then ok "installed (${#wanted[@]})"; return; fi
+    mapfile -t missing <<< "$missing"
+    info "not installed yet: ${missing[*]}"
+    confirm "Install them?" || return 0
+    run sudo pacman -S --needed -- "${missing[@]}" \
+        || warn "not installed. If pacman didn't find a file, upgrade first: veonar-upgrade"
+}
+
+# ---- links ------------------------------------------------------------------------------
+# True if PATH is inside Veonar's repository.
+in_veonar_repo() {
+    local repo=$1
+    while [[ $repo == /*/* ]]; do
+        repo=${repo%/*}
+        if [[ -f $repo/install/links.txt && -d $repo/core/quickshell ]]; then return 0; fi
+    done
+    return 1
+}
+
+# True if TARGET is one of Veonar's own links (install.sh, veonar-dev): yours takes its place.
+is_veonar_link() { in_veonar_repo "$(readlink -- "$1")"; }
+
+add_links() {
+    local line src target i todo=() sources=() targets=() list=$PERSONAL_DIR/links.txt backup
+    [[ -f $list ]] || return 0
+    step "Your links"
+    while IFS= read -r line || [[ -n $line ]]; do
+        read -r src target <<< "${line%%#*}"
+        [[ -n $src ]] || continue
+        [[ $target == '~/'?* ]] || die "links.txt: the target of $src must begin with ~/"
+        [[ -e $PERSONAL_DIR/$src ]] || die "links.txt: $src is missing"
+        target=$HOME/${target#\~/}
+        if [[ -L $target && $(readlink -- "$target") == "$PERSONAL_DIR/$src" ]]; then continue; fi
+        if in_veonar_repo "$(realpath -m -- "$target")" && [[ ! -L $target ]]; then
+            warn "$(short "$target"): its folder is a link into Veonar's repository, skipped"
+            continue
+        fi
+        sources+=("$PERSONAL_DIR/$src") targets+=("$target") todo+=("${#todo[@]}")
+    done < "$list"
+    if (( ! ${#todo[@]} )); then ok "all in place"; return; fi
+
+    for i in "${todo[@]}"; do
+        target=${targets[i]}
+        if [[ -L $target ]] && is_veonar_link "$target"; then info "$(short "$target"): instead of Veonar's"
+        elif [[ -e $target || -L $target ]]; then info "$(short "$target"): the file there is kept as ….veonar-bak"
+        else info "$(short "$target"): new"
+        fi
+    done
+    confirm "Make these links?" || return 0
+    for i in "${todo[@]}"; do
+        target=${targets[i]}
+        if [[ -L $target ]] && is_veonar_link "$target"; then
+            run rm -- "$target"
+        elif [[ -e $target || -L $target ]]; then
+            backup=$target.veonar-bak
+            if [[ -e $backup || -L $backup ]]; then backup=$backup.$(date +%Y%m%d-%H%M%S); fi
+            run mv -nT -- "$target" "$backup"
+        fi
+        run mkdir -p -- "${target%/*}"
+        run ln -sT -- "${sources[i]}" "$target"
+    done
+    if (( ! DRY_RUN )); then ok "done (${#todo[@]})"; fi
+}
+
+# ---- the rest ------------------------------------------------------------------------------
+add_greeter() {
+    local own=$PERSONAL_DIR/greeter.lua file=/etc/veonar/greeter.lua
+    [[ -f $own ]] || return 0
+    step "Your login screen settings"
+    if cmp -s "$own" "$file"; then ok "$file is up to date"; return; fi
+    if [[ -f $file ]]; then diff -u "$file" "$own" || true; else sed 's/^/       /' "$own"; fi
+    confirm "Copy greeter.lua to $file?" || return 0
+    if [[ -f $file && ! -e $file.veonar-bak ]]; then run sudo cp -a "$file" "$file.veonar-bak"; fi
+    run sudo install -D -m 644 "$own" "$file"
+    if (( ! DRY_RUN )); then ok "done"; fi
+}
+
+add_code_extensions() {
+    local own=$PERSONAL_DIR/code/extensions.txt have wanted ext missing=()
+    [[ -f $own ]] || return 0
+    step "Your VS Code extensions"
+    if ! command -v code >/dev/null; then info "VS Code isn't installed"; return; fi
+    have=$(code --list-extensions 2>/dev/null) || true
+    mapfile -t wanted < <(read_list "$own")
+    for ext in "${wanted[@]}"; do
+        if ! grep -qixF -- "$ext" <<< "$have"; then missing+=("$ext"); fi
+    done
+    if (( ! ${#missing[@]} )); then ok "installed (${#wanted[@]})"; return; fi
+    info "not installed yet: ${missing[*]}"
+    confirm "Install them?" || return 0
+    for ext in "${missing[@]}"; do
+        run code --install-extension "$ext" || warn "$ext could not be installed"
+    done
+}
+
+run_aur() {
+    [[ -f $PERSONAL_DIR/aur.sh ]] || return 0
+    # shellcheck source=/dev/null
+    source "$PERSONAL_DIR/aur.sh"
+    declare -F step_aur >/dev/null || die "aur.sh has no function step_aur"
+    step_aur
+}
+
+step "Your own additions"
+find_folder
+remember_folder
+add_packages
+add_links
+add_greeter
+add_code_extensions
+run_aur    # last: a problem there leaves nothing else undone

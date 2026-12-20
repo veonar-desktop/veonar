@@ -1,14 +1,16 @@
 # Your own additions
 
-Settings go into `~/.config/veonar/`, see the [README](../README.md#make-it-yours). If you install Veonar with `install.sh` on more than one computer, you can also keep your own packages and links in a folder or a git repository:
+Settings go into `~/.config/veonar/`, see the [README](../README.md#make-it-yours). To have the same on every computer, keep your own packages, links and settings in one folder or git repository, and add it with `veonar-personal`:
 
 ```bash
-./install.sh --personal ~/my-veonar                              # a folder
-./install.sh --personal https://example.com/me/my-veonar.git     # cloned to veonar-personal, next to Veonar's folder
-./install.sh --personal                                          # veonar-personal again; asks if there is none
+veonar-personal ~/my-veonar                              # a folder
+veonar-personal https://example.com/me/my-veonar.git     # gets it into ~/veonar-personal first
+veonar-personal                                          # again, with the folder used last time
 ```
 
-Keep the folder: your configuration files are links into it. The installer clones it once and never updates it, that's up to you (`git pull`). It can install any package and run its own script, so only use a repository you trust.
+It shows what is missing and asks before each part; `--dry-run` only shows it. `install.sh --personal` does the same at the end of an installation.
+
+Keep the folder: your configuration files are links into it. Veonar gets it once and never updates it, that's up to you (`git pull`). It can install any package and run its own script, so only use a repository you trust.
 
 A complete example is [veonar-personal](https://git.flouda.net/veonar/veonar-personal), the setup of Veonar's author. Copy it and replace what isn't yours.
 
@@ -20,7 +22,7 @@ Every file is optional:
 | `links.txt` | Links into your home folder: `path-in-this-folder  ~/target`. They win over Veonar's own ([install/links.txt](../install/links.txt)) |
 | `greeter.lua` | Settings for the login screen, copied to `/etc/veonar/greeter.lua` |
 | `code/extensions.txt` | VS Code extensions, one per line |
-| `aur.sh` | An extra step after the packages: a shell script with a function `step_aur`. Veonar itself uses no AUR. Packages marked `# AUR` in `packages.txt` are left to it |
+| `aur.sh` | An extra step at the end: a shell script with a function `step_aur`. Veonar itself uses no AUR. Packages marked `# AUR` in `packages.txt` are left to it |
 
 For example, `links.txt` with your Hyprland settings:
 

@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=3
+pkgver=4
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -41,7 +41,7 @@ optdepends=('kitty: default terminal, and the window for upgrades'
             'flatpak: upgraded together with the system'
             'gnome-keyring: keeps the passwords of your apps'
             'snapper: snapshots, for veonar-rollback'
-            'git: gets the repository for veonar-dev'
+            'git: gets the repository for veonar-dev and veonar-personal'
             'veonar-conf: system settings, and veonar-setup'
             'veonar-nvidia: Nvidia graphics cards')
 # Settings: pacman keeps your own changes
@@ -50,8 +50,8 @@ backup=('etc/skel/.config/hypr/hyprland.lua'
 source=("veonar::git+file://$startdir/../..")
 sha256sums=('SKIP')    # git checks its own content
 
-_commands=(veonar-brightness veonar-dev veonar-firefox veonar-greeter veonar-rollback
-           veonar-updates veonar-upgrade veonar-vram)
+_commands=(veonar-brightness veonar-dev veonar-firefox veonar-greeter veonar-personal
+           veonar-rollback veonar-updates veonar-upgrade veonar-vram)
 
 # A mistake in these files could leave someone without a desktop or a login screen.
 check() {

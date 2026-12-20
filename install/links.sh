@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# install/links.sh — link the repo's user configs into $HOME (see install/links.txt; with
-# --personal also the links.txt in your own folder, which wins where both name a target).
+# install/links.sh — link the repo's user configs into $HOME (see install/links.txt).
 # Runs as the user; never uses sudo.
 
 # link_one SRC TARGET  — make TARGET a symlink to SRC. Anything already at TARGET
@@ -45,23 +44,19 @@ step_links() {
         die "veonar-core isn't installed (run step 'packages' first)"
     fi
 
-    local src target links own_links='' own=$PERSONAL_DIR/links.txt
+    local src target links
     links=$(read_links "$VEONAR_DIR/install/links.txt")
-    if (( ${PERSONAL:-0} )) && [[ -f $own ]]; then own_links=$(read_links "$own"); fi
 
     while IFS=$'\t' read -r src target; do
-        # Your own link takes this place: don't switch it back and forth.
-        if cut -f2 <<< "$own_links" | grep -qxF -- "$target"; then continue; fi
+        # Your own link takes this place (veonar-personal): leave it.
+        if [[ -L $target && $(readlink "$target") != *"/$src" ]]; then
+            ok "$target is a link of yours"
+            continue
+        fi
         # The package veonar-core has these. Links are for working on Veonar (veonar-dev on).
         if [[ $src == core/* && ! -L $target ]]; then continue; fi
         link_one "$VEONAR_DIR/$src" "$target"
     done <<< "$links"
-
-    if [[ -n $own_links ]]; then
-        while IFS=$'\t' read -r src target; do
-            link_one "$PERSONAL_DIR/$src" "$target"
-        done <<< "$own_links"
-    fi
 
     # The small files that load the package's settings, where nothing is linked
     veonar_setup home

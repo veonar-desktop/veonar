@@ -55,7 +55,7 @@ The installer can be run again at any time. Config files it replaces are kept wi
 | `tailscale` | Tailscale VPN |
 | `fonts` | All Nerd Fonts, about 8 GB |
 
-`./install.sh --help` lists every option. With `--personal` it also installs your own packages and links, from a folder or git repository of your own: [docs/personal.md](docs/personal.md), with [an example](https://git.flouda.net/veonar/veonar-personal).
+`./install.sh --help` lists every option. `veonar-personal` adds your own packages and links, from a folder or git repository of your own: [docs/personal.md](docs/personal.md), with [an example](https://git.flouda.net/veonar/veonar-personal).
 
 ### From the live ISO
 

@@ -148,9 +148,6 @@ step_system() {
     veonar_setup snapshots
 
     ensure_keyboard
-    if (( ${PERSONAL:-0} )) && [[ -f $PERSONAL_DIR/greeter.lua ]]; then
-        install_system_file "$PERSONAL_DIR/greeter.lua" /etc/veonar/greeter.lua
-    fi
 
     restore_originals
 
