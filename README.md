@@ -93,7 +93,7 @@ Your own settings live in one folder, `~/.config/veonar/`. They are applied on t
 
 ```bash
 mkdir -p ~/.config/veonar
-cp ~/.config/hypr/personal-example.lua ~/.config/veonar/hypr.lua
+cp /usr/share/veonar/hypr/personal-example.lua ~/.config/veonar/hypr.lua
 hyprctl reload
 ```
 
@@ -117,7 +117,7 @@ Leave out `caps:swapescape` for a normal Caps Lock. `hyprctl reload` applies it 
 **The bar and the rest of the shell:** `shell.json` sets which items the bar shows and in what order, its height, the text size, the clock and the colors. Changes apply when you save. Start from the example:
 
 ```bash
-cp ~/.config/quickshell/shell-example.json ~/.config/veonar/shell.json
+cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
 ```
 
 **Wallpaper:** put an image (or a link to one) at `~/.config/veonar/wallpaper`.

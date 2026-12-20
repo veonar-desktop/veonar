@@ -1,6 +1,6 @@
 # Veonar's "Firefox": opens the default profile (docs/firefox.md). It wins over the entry of the
 # firefox package from /usr/share/veonar/xdg/applications (core/uwsm/env adds that folder), and
-# from /usr/local/share/applications, where the installer puts it.
+# from /usr/local/share/applications, where the live ISO has it.
 [Desktop Entry]
 Type=Application
 Name=Firefox

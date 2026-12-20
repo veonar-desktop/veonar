@@ -1,7 +1,7 @@
 # conf/ — Veonar's system configuration
 
 Files here mirror `/etc`: `conf/xdg/mimeapps.list` → `/etc/xdg/mimeapps.list`, `conf/pacman.d/veonar.conf` → `/etc/pacman.d/veonar.conf`, and so on.
-They are root-owned system files, so they are **copies** (no symlinks): a change here reaches a system with the next version of the package `veonar-conf`. Only greetd's two files are still copied by the installer.
+They are root-owned system files, so they are **copies** (no symlinks): a change here reaches a system with the next version of the package `veonar-conf`; greetd's two files are in `veonar-core`.
 
 Nvidia-specific files live in `nvidia/`, package `veonar-nvidia` (e.g. `nvidia/modprobe.d/nvidia.conf` → `/etc/modprobe.d/nvidia.conf`).
 

@@ -1,6 +1,6 @@
 # Working on Veonar
 
-`veonar-dev` links your settings to this repository, so a change in `core/`, `dotfiles/` or `theme/` shows up as soon as you save. It's part of the package `veonar-core`. With `install.sh` you have these links already.
+`veonar-dev` links your settings to this repository, so a change in `core/`, `dotfiles/` or `theme/` shows up as soon as you save. It's part of the package `veonar-core`. `install.sh` links only `dotfiles/` and `theme/`, until they have a package too.
 
 ```bash
 veonar-dev on                  # gets the repository into ~/veonar if it isn't there
@@ -18,7 +18,7 @@ It shows every change and asks first; `--dry-run` only shows them. After `on` or
 
 ## What isn't linked
 
-These always come from the packages, or are copied by `install.sh`:
+These always come from the packages:
 
 | Files | To try a change |
 |---|---|

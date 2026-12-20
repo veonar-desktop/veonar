@@ -41,6 +41,10 @@ read_links() {
 step_links() {
     step "User configuration (links into ~)"
 
+    if (( ! ${DRY_RUN:-0} )) && ! pacman -Q veonar-core >/dev/null 2>&1; then
+        die "veonar-core isn't installed (run step 'packages' first)"
+    fi
+
     local src target links own_links='' own=$PERSONAL_DIR/links.txt
     links=$(read_links "$VEONAR_DIR/install/links.txt")
     if (( ${PERSONAL:-0} )) && [[ -f $own ]]; then own_links=$(read_links "$own"); fi
@@ -48,11 +52,17 @@ step_links() {
     while IFS=$'\t' read -r src target; do
         # Your own link takes this place: don't switch it back and forth.
         if cut -f2 <<< "$own_links" | grep -qxF -- "$target"; then continue; fi
+        # The package veonar-core has these. Links are for working on Veonar (veonar-dev on).
+        if [[ $src == core/* && ! -L $target ]]; then continue; fi
         link_one "$VEONAR_DIR/$src" "$target"
     done <<< "$links"
 
-    [[ -n $own_links ]] || return 0
-    while IFS=$'\t' read -r src target; do
-        link_one "$PERSONAL_DIR/$src" "$target"
-    done <<< "$own_links"
+    if [[ -n $own_links ]]; then
+        while IFS=$'\t' read -r src target; do
+            link_one "$PERSONAL_DIR/$src" "$target"
+        done <<< "$own_links"
+    fi
+
+    # The small files that load the package's settings, where nothing is linked
+    veonar_setup home
 }

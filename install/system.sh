@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# install/system.sh — the login screen and the rest of the system, then rebuild what depends on
-# the settings in the packages veonar-conf and veonar-nvidia.
+# install/system.sh — keyboard, language, snapshots and GRUB's theme, then rebuild what depends
+# on the settings in the packages veonar-conf and veonar-nvidia.
 
 # The theme is in /usr/share (package veonar-theme). GRUB gets a copy in /boot, which it can
 # read even if the rest of the disk is encrypted.
@@ -57,36 +57,6 @@ restore_originals() {
     restore_original /etc/libvirt/libvirtd.conf \
         ac357e8f2bbcad611cc2ae49cd7203e6348fe4df3f6d1ac5f677ae53c510f6ac \
         8684249a387cb9da9e2407eb2c7a8d593af8c50cbb3d7ce091a1369927b23193
-}
-
-# Let greetd read its config before it goes into /etc: if greetd rejects the file, there is
-# no login screen at the next boot. No screen (vt none) and an impossible socket path, so
-# greetd stops right after reading it.
-check_greetd_config() {
-    local file=$1 tmp out
-    command -v greetd >/dev/null || die "greetd is not installed (run step 'packages' first)"
-    tmp=$(mktemp -d)
-    sed 's/^vt = .*/vt = "none"/' "$file" > "$tmp/config.toml"
-    grep -q '^vt = "none"' "$tmp/config.toml" || die "no 'vt =' line in $file"
-    out=$(timeout 5 greetd --config "$tmp/config.toml" --socket-path "$tmp/none/sock" </dev/null 2>&1 || true)
-    rm -rf "$tmp"
-    [[ $out == *"config: Config {"* ]] || die "greetd rejects $file — not installing it: $out"
-    ok "greetd accepts its config"
-}
-
-# Veonar's login screen. The files in order: what greetd starts must be there before the
-# config that names it, even if a later step fails.
-install_greeter() {
-    local f
-    for f in shell.qml LoginView.qml Theme.qml hyprland.lua keyboard.lua veonar.png; do
-        install_system_file "$VEONAR_DIR/core/greeter/$f" "/usr/share/veonar/greeter/$f"
-    done
-    install_system_file "$VEONAR_DIR/bin/veonar-greeter" /usr/local/bin/veonar-greeter 755
-    # Before the drop-in for greetd.service, which names it
-    install_system_file "$VEONAR_DIR/conf/veonar/greetd.toml" /etc/veonar/greetd.toml
-    if (( ${PERSONAL:-0} )) && [[ -f $PERSONAL_DIR/greeter.lua ]]; then
-        install_system_file "$PERSONAL_DIR/greeter.lua" /etc/veonar/greeter.lua
-    fi
 }
 
 # Prints one value from /etc/vconsole.conf, where localectl keeps the keyboard settings.
@@ -171,29 +141,20 @@ startup_image_is_old() {
 step_system() {
     step "System configuration"
 
-    if (( ! ${DRY_RUN:-0} )) && ! pacman -Q veonar-conf veonar-theme >/dev/null 2>&1; then
+    if (( ! ${DRY_RUN:-0} )) && ! pacman -Q veonar-conf veonar-core veonar-theme >/dev/null 2>&1; then
         die "Veonar's packages aren't installed (run step 'packages' first)"
     fi
 
     veonar_setup snapshots
 
-    check_greetd_config "$VEONAR_DIR/conf/veonar/greetd.toml"
     ensure_keyboard
-    install_greeter
-
-    install_system_file "$VEONAR_DIR/conf/systemd/system/greetd.service.d/veonar.conf" \
-        /etc/systemd/system/greetd.service.d/veonar.conf
+    if (( ${PERSONAL:-0} )) && [[ -f $PERSONAL_DIR/greeter.lua ]]; then
+        install_system_file "$PERSONAL_DIR/greeter.lua" /etc/veonar/greeter.lua
+    fi
 
     restore_originals
 
     install_grub_theme
-
-    local f
-    # Firefox: the default profile, Veonar's look, and the launcher entry that opens it
-    for f in "$VEONAR_DIR"/core/firefox/*.{json,css}; do
-        install_system_file "$f" "/usr/share/veonar/firefox/${f##*/}"
-    done
-    install_system_file "$VEONAR_DIR/core/firefox/firefox.desktop" /usr/local/share/applications/firefox.desktop
 
     ensure_locale
 
@@ -213,10 +174,6 @@ step_system() {
         run sudo dconf update
     else
         ok "desktop defaults (dconf): nothing to compile"
-    fi
-
-    if changed '/etc/systemd/system/*'; then
-        run sudo systemctl daemon-reload
     fi
 
     # Before the rebuilds below: the startup image and GRUB's entries depend on it.
