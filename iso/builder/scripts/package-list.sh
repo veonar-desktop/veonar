@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # package-list.sh REPO [group,group] — the ISO's packages, one per line.
-# system + desktop + default groups + optional groups + iso/packages-extra.txt − iso/packages-exclude.txt
+# desktop + default groups + optional groups + iso/packages-extra.txt − iso/packages-exclude.txt
 set -euo pipefail
-VEONAR_DIR=$1
-groups=${2:-}
-# shellcheck source=/dev/null
-source "$VEONAR_DIR/install/lib.sh"   # read_list, die
-# shellcheck source=/dev/null
-source "$VEONAR_DIR/install/packages.sh"   # DEFAULT_GROUPS
+repo=$1 groups=${2:-}
+die() { echo "error: $*" >&2; exit 1; }
+# '#' starts a comment
+names() { sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$1"; }
 
-lists=("$VEONAR_DIR/packages/system.txt" "$VEONAR_DIR/packages/desktop.txt")
-IFS=, read -r -a names <<< "$groups"
-for g in "${DEFAULT_GROUPS[@]}" "${names[@]}"; do
-    lists+=("$VEONAR_DIR/packages/$g.txt")
+# Default groups say so in their first line, as bin/veonar-setup reads them
+lists=("$repo/packages/desktop.txt")
+mapfile -t -O 1 lists < <(grep -lE '^# Default: ' "$repo"/packages/*.txt)
+IFS=, read -r -a extra <<< "$groups"
+for g in "${extra[@]}"; do
+    [[ -f $repo/packages/$g.txt ]] && head -n 1 "$repo/packages/$g.txt" | grep -q '^# Optional: ' \
+        || die "no such optional group: $g"
+    lists+=("$repo/packages/$g.txt")
 done
-lists+=("$VEONAR_DIR/iso/packages-extra.txt")
+lists+=("$repo/iso/packages-extra.txt")
 
-all=$(for f in "${lists[@]}"; do read_list "$f" official; done | sort -u)
-exclude=$(read_list "$VEONAR_DIR/iso/packages-exclude.txt" official | sort -u)
+all=$(for f in "${lists[@]}"; do names "$f"; done | sort -u)
+exclude=$(names "$repo/iso/packages-exclude.txt" | sort -u)
 
 # A name that is in no list is a leftover or a typo.
 stale=$(comm -13 <(echo "$all") <(echo "$exclude"))

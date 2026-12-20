@@ -4,7 +4,7 @@
 # makepkg. It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-theme
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc="GTK, Qt, KDE and GRUB theme of the Veonar desktop"
 arch=('any')
@@ -48,12 +48,14 @@ package() {
     install -Dm755 theme/papirus/papirus-folders "$pkgdir/usr/bin/papirus-folders"
     install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" theme/papirus/veonar-papirus-folders.hook
 
-    # GRUB theme. Copied to /boot by the installer: GRUB can't always read /usr.
+    # GRUB theme. The hook copies it to /boot: GRUB can't always read /usr.
     install -d "$pkgdir/usr/share/grub/themes/poly-dark"
     tar -xzf theme/grub/poly-dark/poly-dark.tar.gz --strip-components=1 --no-same-owner \
         --exclude='*/install.sh' --exclude='*/README.md' --exclude='*/LICENSE' \
         -C "$pkgdir/usr/share/grub/themes/poly-dark"
     chmod -R u=rwX,go=rX "$pkgdir/usr/share/grub/themes/poly-dark"
+    install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" theme/grub/veonar-grub-theme.hook
+    install -Dm755 -t "$pkgdir/usr/share/libalpm/scripts" theme/grub/veonar-grub-theme
 
     install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" \
         licenses/{poly-dark,unifont,papirus-folders}.LICENSE

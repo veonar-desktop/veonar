@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-installed.sh — is everything in place after install.sh and a restart? Changes nothing.
+# check-installed.sh — is everything in place after installing and a restart? Changes nothing.
 # Run it as your normal user inside the desktop. It asks for the sudo password, to read.
 set -uo pipefail
 

@@ -5,7 +5,7 @@
 #   iso/run-vm.sh --installed   only that disk, without the ISO: what veonar-install made
 #   (delete iso/out/disk.qcow2 to start over)
 #
-# Plain Arch, to test install.sh on an empty system (docs/vm-test.md):
+# Plain Arch, to test the installation on an empty system (docs/vm-test.md):
 #   iso/run-vm.sh --arch             Arch's own ISO, iso/out/archlinux-x86_64.iso, with a disk
 #   iso/run-vm.sh --arch-installed   only that disk
 #   iso/run-vm.sh --arch-save        keep the disk as it is now

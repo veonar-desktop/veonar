@@ -44,22 +44,21 @@ iso/run-vm.sh --arch-installed
 
 ## 3. Veonar
 
-Log in, and install as in the [README](../README.md#install):
+Log in, and install as in the [README](../README.md#install). `script` also writes down what happens:
 
 ```bash
-git clone https://git.flouda.net/veonar/veonar.git ~/veonar
-cd ~/veonar
-script -c ./install.sh ~/install.log    # also writes down what happens
+curl -fsSLO https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh
+script -c 'bash install.sh' ~/install.log
 ```
 
-Take the suggested answers. No to `nvidia` and `ai`; `containers` is worth a yes. Then run `./install.sh` a second time: nothing should be left to do. Restart with `reboot`.
+Tick `containers` in the list, and take the suggested answers. Then run `veonar-setup install` a second time: nothing should be left to do. Restart with `reboot`.
 
 ## 4. What to check
 
 In a terminal on the new desktop:
 
 ```bash
-~/veonar/install/check-installed.sh
+curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/install/check-installed.sh | bash
 ```
 
 By hand:

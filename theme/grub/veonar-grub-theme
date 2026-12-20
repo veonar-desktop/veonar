@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run by veonar-grub-theme.hook: GRUB's theme from the package, copied to /boot.
+set -euo pipefail
+theme=/usr/share/grub/themes/poly-dark
+target=/boot/grub/themes/poly-dark
+
+# Only where GRUB is set up
+[[ -d /boot/grub ]] || exit 0
+
+# Away with the old copy first, or files the new one doesn't have would stay
+rm -rf "$target"
+if [[ -d $theme ]]; then
+    mkdir -p "${target%/*}"
+    cp -r "$theme" "$target"
+fi

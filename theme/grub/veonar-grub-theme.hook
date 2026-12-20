@@ -1,0 +1,13 @@
+# GRUB reads its theme from /boot, which it can read even if the rest of the disk is encrypted.
+# Keeps that copy the same as the package's.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/grub/themes/poly-dark/*
+
+[Action]
+Description = Copying GRUB's theme to /boot...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/veonar-grub-theme

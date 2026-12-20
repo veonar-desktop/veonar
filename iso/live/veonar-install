@@ -3,8 +3,9 @@
 #
 # 1. archinstall with Veonar's choices filled in (archinstall.json); you pick the disk,
 #    the user and the passwords.
-# 2. Right before archinstall offers to reboot, plugin.py copies Veonar to the new system.
-# 3. After the reboot: first-login.sh starts ~/veonar/install.sh when the user logs in.
+# 2. Right before archinstall offers to reboot, plugin.py installs Veonar's packages there.
+# 3. After the reboot: first-login.sh starts veonar-setup install when the user logs in, which
+#    asks the remaining questions.
 set -euo pipefail
 share=/usr/share/veonar/install
 result=/run/veonar-install/result
@@ -38,6 +39,8 @@ cat <<'EOF'
   The disk you pick will be ERASED, but only after archinstall
   has shown you a summary and you have confirmed it.
 
+  At the end, Veonar's packages are downloaded: several GB.
+
 EOF
 read -rp "  Press Enter to start, Ctrl+C to cancel. " _
 [[ -d /sys/firmware/efi ]] || echo "  Note: booted in legacy BIOS mode. Veonar is only tested with UEFI."
@@ -46,7 +49,7 @@ rm -rf "${result%/*}"
 archinstall --config "$share/archinstall.json" --plugin "$share/plugin.py" \
     --skip-version-check --skip-wifi-check || die "archinstall failed. Log: /var/log/archinstall/install.log"
 
-[[ -s $result ]] || die "nothing was installed, or Veonar was not copied to the new system."
+[[ -s $result ]] || die "nothing was installed, or Veonar's step didn't run."
 echo
 cat "$result"
 finish 0

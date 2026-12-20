@@ -6,7 +6,7 @@ What's done, what's next and what was decided against. Small steps: each one lea
 
 - The desktop: Hyprland, Veonar's own shell (bar, launcher, notifications, lock screen, logout menu, shortcut cheatsheet) and login screen
 - One Gruvbox look for GTK, Qt, KDE apps, terminal and shell, with Veonar's own wallpaper and logo
-- `install.sh`: from a plain Arch to the finished desktop, safe to run again
+- Installing: one line on a plain Arch (`install.sh`, then `veonar-setup install`), safe to run again
 - Bootable snapshots and `veonar-rollback`
 - Own settings in `~/.config/veonar/`, on top of defaults that updates can change
 - Firefox with profiles and a profile manager
@@ -38,8 +38,10 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 
 ## Then: installer and ISO
 
-- [ ] One-step installer in the terminal, built on `archinstall`: no second step after the first start
-- [ ] Ask everything at the start, on one page. Today `install.sh` asks about 20 questions, spread over the whole installation
+- [x] One-step installer: `install.sh` adds the repository, `veonar-setup install` does the rest. The old installer's own copies of what the packages do are gone
+- [x] The ISO installs the packages during `archinstall`. Only the questions are left for the first login
+- [x] Optional groups: one list to tick, instead of a question for each
+- [ ] Ask everything at the start, on one page. The settings questions still come one by one after the packages
 - [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
 - [ ] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
 - [ ] ISO built automatically every month, with checksum and signature

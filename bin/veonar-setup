@@ -2,6 +2,9 @@
 # veonar-setup — the changes to other packages' files that no package can make itself.
 # Shows every change and asks first. Safe to run again: what is in place stays as it is.
 #
+#   veonar-setup install            install Veonar: choose groups, then everything is installed
+#                                   and set up. install.sh adds the repository and starts this
+#     --with GROUP,GROUP            the optional groups, without the list to choose from
 #   veonar-setup [PART...]          check these parts, or all of them, and offer what is missing
 #   veonar-setup add [GROUP...]     install groups of packages and set them up, or list them
 #   veonar-setup --testing on|off   also use veonar-testing, where new packages come first
@@ -14,6 +17,9 @@
 #   login       unlock GNOME Keyring with the login password
 #   firewall    turn ufw on
 #   startup     a classic startup image, which GRUB's snapshot entries need
+#   keyboard    the layout for the desktop, and Caps Lock as Escape
+#   locale      generate the language the system is set to
+#   services    network, Bluetooth, power profiles and Veonar's login screen
 #   home        your own settings files, and the tested versions of Neovim's plugins
 #   code        extensions for VS Code
 
@@ -39,23 +45,26 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-ALL_PARTS=(pacman snapshots login firewall startup home code)
-dry_run=0 yes=0 testing='' parts=() add=0 choices=0 groups=()
+ALL_PARTS=(pacman snapshots login firewall startup keyboard locale services home code)
+dry_run=0 yes=0 testing='' parts=() add=0 choices=0 groups=() install=0 with=''
+with_set=0
 while (( $# )); do
     case $1 in
         --dry-run) dry_run=1 ;;
         --yes)     yes=1 ;;
-        --choices) choices=1 add=1 ;;    # for install.sh, see choose_packages
+        --choices) choices=1 add=1 ;;    # for the ISO's installer, see choose_packages
         --testing)
             testing=${2:-}
             [[ $testing == on || $testing == off ]] || die "--testing needs on or off"
             shift ;;
+        --with)    with=${2:-}; with_set=1; shift ;;
         -h|--help) usage; exit 0 ;;
         -*)        usage >&2; die "unknown option: $1" ;;
         add)       add=1 ;;
-        pacman|snapshots|login|firewall|startup|home|code)
+        install)   install=1 ;;
+        pacman|snapshots|login|firewall|startup|keyboard|locale|services|home|code)
             # After "add" it's a group: there is a firewall of both kinds
             if (( add )); then groups+=("$1"); shift; continue; fi
             parts+=("$1") ;;
@@ -78,6 +87,8 @@ confirm() {
 
 if [[ -n $testing && ${#parts[@]} -eq 0 ]]; then parts=(pacman); fi
 if (( add )) && (( ${#parts[@]} )); then die "add groups and check parts one after the other"; fi
+if (( install )) && (( add || ${#parts[@]} )); then die "install does everything: no parts or groups with it"; fi
+if (( with_set && ! install )); then die "--with is for: veonar-setup install"; fi
 if (( ! ${#parts[@]} )); then parts=("${ALL_PARTS[@]}"); fi
 
 tmp=$(mktemp -d)
@@ -150,7 +161,7 @@ key_trusted() {
     grep -qE '^uid +\[ *(full|ultimate) *\]' <<< "$listed"
 }
 
-# The key comes with the package veonar-keyring, or with install.sh from the repository.
+# The key comes with the package veonar-keyring, or an older installer put it into /usr/share/veonar.
 trust_key() {
     local file fingerprint
     if key_trusted; then ok "pacman trusts Veonar's key"; return; fi
@@ -431,6 +442,75 @@ part_startup() {
     ok "GRUB starts the classic image now"
 }
 
+# ---- keyboard -----------------------------------------------------------------------
+# One layout for the console, the login screen and the desktop: core/hypr/keyboard.lua reads it.
+
+# vconsole NAME — one value from /etc/vconsole.conf, where localectl keeps them
+vconsole() { sed -n "s/^$1=//p" /etc/vconsole.conf 2>/dev/null | tail -n 1 | tr -d "\"'"; }
+
+part_keyboard() {
+    step "Keyboard"
+    local marker=/etc/veonar/keyboard-chosen keymap layout options
+    # archinstall only sets the console's layout. localectl finds the matching one.
+    keymap=$(vconsole KEYMAP)
+    if [[ -z $(vconsole XKBLAYOUT) && -n $keymap ]]; then
+        if (( dry_run )); then
+            info "would take over the console's layout for the desktop: $keymap"
+        else
+            sudo localectl set-keymap "$keymap" || warn "could not take over the console's layout $keymap"
+        fi
+    fi
+    layout=$(vconsole XKBLAYOUT) options=$(vconsole XKBOPTIONS)
+    if [[ -e $marker || $options == *caps:* ]]; then ok "layout ${layout:-us}${options:+ ($options)}"; return; fi
+
+    # Asked once. Later: localectl set-x11-keymap
+    if confirm "Swap Caps Lock and Escape? Veonar's default, handy in Neovim"; then
+        sudo localectl set-x11-keymap --no-convert "${layout:-us}" "$(vconsole XKBMODEL)" \
+            "$(vconsole XKBVARIANT)" "${options:+$options,}caps:swapescape" || die "could not change the layout"
+        ok "swapped, from the next login on"
+    fi
+    if (( ! dry_run )); then sudo install -D -m 644 /dev/null "$marker"; fi
+}
+
+# ---- language -----------------------------------------------------------------------
+part_locale() {
+    step "Language"
+    local lang
+    lang=$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"')
+    if [[ -z $lang ]]; then info "no language in /etc/locale.conf"; return; fi
+    # locale -a writes en_US.UTF-8 as en_US.utf8
+    if locale -a 2>/dev/null | grep -qix "${lang/.UTF-8/.utf8}"; then ok "$lang is ready"; return; fi
+    if ! grep -q "^#\?${lang} " /etc/locale.gen; then warn "$lang isn't in /etc/locale.gen"; return; fi
+    info "apps can't use $lang until it is generated, and fall back to English"
+    confirm "Generate it?" || return 0
+    sudo sed -i "s/^#${lang} /${lang} /" /etc/locale.gen || die "could not change /etc/locale.gen"
+    sudo locale-gen || die "locale-gen failed"
+    ok "$lang is ready now"
+}
+
+# ---- services -----------------------------------------------------------------------
+part_services() {
+    step "Services"
+    turn_on "network, Bluetooth and power profiles" \
+        NetworkManager.service bluetooth.service power-profiles-daemon.service
+
+    local dm others=()
+    if ! unit_exists greetd.service; then info "greetd isn't installed"; return; fi
+    for dm in sddm gdm lightdm ly; do
+        if systemctl is-enabled --quiet "$dm.service" 2>/dev/null; then others+=("$dm.service"); fi
+    done
+    if systemctl is-enabled --quiet greetd.service 2>/dev/null && (( ! ${#others[@]} )); then
+        ok "Veonar's login screen is on"
+        return
+    fi
+    # Not started now: that would end the session this runs in.
+    if (( ${#others[@]} )); then info "the login screen now: ${others[*]}"; fi
+    confirm "Use Veonar's login screen, from the next start on?" || return 0
+    if (( ${#others[@]} )); then sudo systemctl disable "${others[@]}" || die "could not turn off ${others[*]}"; fi
+    sudo systemctl enable greetd.service || die "could not turn on greetd"
+    ok "done, from the next start on"
+}
+
 # ---- home folder --------------------------------------------------------------------
 # New accounts get these files from /etc/skel; this is for accounts that exist already. Package
 # updates never touch a home folder.
@@ -549,6 +629,13 @@ part_home() {
     local own=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell
     if [[ -e $own/shell.qml && ! -L $own ]]; then
         warn "$own is used instead of Veonar's shell, and gets no updates"
+    fi
+
+    # Screenshots go here (core/hypr/config.lua). veonar-upgrade touches the file, the bar
+    # watches it.
+    if (( ! dry_run )); then
+        mkdir -p "$HOME/Pictures/screenshots" "$HOME/.cache/veonar"
+        if [[ ! -e $HOME/.cache/veonar/upgraded ]]; then touch "$HOME/.cache/veonar/upgraded"; fi
     fi
 
     setup_plugins
@@ -702,11 +789,14 @@ rebuild_image() {
 
 setup_group_nvidia() { rebuild_image /etc/mkinitcpio.conf.d/nvidia.conf "the driver" || true; }
 
-# turn_on WHAT UNIT... — enable and start system services
+unit_exists() { [[ -n $(systemctl list-unit-files --no-legend "$1" 2>/dev/null) ]]; }
+
+# turn_on WHAT UNIT... — enable and start system services. Those not installed are left out.
 turn_on() {
     local what=$1 unit off=()
     shift
     for unit in "$@"; do
+        if ! unit_exists "$unit"; then continue; fi
         if ! systemctl is-enabled --quiet "$unit" 2>/dev/null; then off+=("$unit"); fi
     done
     if (( ! ${#off[@]} )); then ok "$what: on"; return; fi
@@ -718,8 +808,22 @@ setup_group_apps() { turn_on "printing" cups.socket; }
 setup_group_dev() { part_code; }
 setup_group_firewall() { turn_on "the firewall's service" ufw.service; part_firewall; }
 
+# vi and vim start Neovim. In /usr/local/bin, which pacman never touches.
+editor_links() {
+    local name nvim missing=()
+    nvim=$(command -v nvim) || return 0
+    for name in vi vim; do
+        if [[ ! -e /usr/local/bin/$name && ! -L /usr/local/bin/$name ]]; then missing+=("$name"); fi
+    done
+    if (( ! ${#missing[@]} )); then ok "vi and vim are there"; return; fi
+    confirm "Let ${missing[*]} start Neovim?" || return 0
+    for name in "${missing[@]}"; do sudo ln -s "$nvim" "/usr/local/bin/$name" || die "could not link $name"; done
+    ok "done"
+}
+
 setup_group_terminal() {
     part_home
+    editor_links
     step "Shell"
     local user shell
     user=$(id -un) shell=$(getent passwd "$(id -un)" | cut -d: -f7)
@@ -824,7 +928,139 @@ add_group() {
     if declare -F "setup_group_$group" >/dev/null; then "setup_group_$group"; fi
 }
 
+# ---- installing ---------------------------------------------------------------------
+FIRST_LOGIN=/etc/profile.d/veonar-first-login.sh    # put there by the ISO's veonar-install
+
+# groups_of Default|Optional — their names
+groups_of() {
+    local file name
+    for file in "$GROUPS_DIR"/*.txt; do
+        if ! head -n 1 -- "$file" | grep -q "^# $1: "; then continue; fi
+        name=${file##*/}
+        echo "${name%.txt}"
+    done
+}
+
+has_nvidia_card() { grep -qs 0x10de /sys/bus/pci/devices/*/vendor; }
+
+# Fills `chosen` with optional groups: from --with, or from a list to tick
+choose_groups() {
+    local names=() ticked=() i number answer mark
+    mapfile -t names < <(groups_of Optional)
+    chosen=()
+    if (( with_set )); then
+        IFS=, read -r -a chosen <<< "$with"
+        for i in "${chosen[@]}"; do
+            [[ " ${names[*]} " == *" $i "* ]] || die "no such optional group: $i. They are: ${names[*]}"
+        done
+        return
+    fi
+    # Suggested: what is there already, and Nvidia's driver for an Nvidia card
+    for i in "${!names[@]}"; do
+        ticked[i]=0
+        if [[ -z $(missing_packages "${names[i]}") ]]; then ticked[i]=1; fi
+        if [[ ${names[i]} == nvidia ]] && has_nvidia_card; then ticked[i]=1; fi
+    done
+    step "Optional groups"
+    while true; do
+        for i in "${!names[@]}"; do
+            mark='[ ]'
+            if (( ticked[i] )); then mark="[${green}x${reset}]"; fi
+            printf '  %2d %s %-16s%s\n' $((i + 1)) "$mark" "${names[i]}" \
+                "$(sed -n '1s/^# Optional: //p' "$GROUPS_DIR/${names[i]}.txt")"
+        done
+        if (( dry_run || yes )); then break; fi
+        read -r -p "  ?? Numbers to tick or untick, e.g. 2 4. Enter when it's right: " answer
+        [[ -n ${answer//[[:space:],]/} ]] || break
+        for number in ${answer//,/ }; do
+            if [[ $number =~ ^[0-9]+$ ]] && (( number >= 1 && number <= ${#names[@]} )); then
+                ticked[number - 1]=$(( ! ticked[number - 1] ))
+            else
+                warn "no number in the list: $number"
+            fi
+        done
+        echo
+    done
+    for i in "${!names[@]}"; do
+        if (( ticked[i] )); then chosen+=("${names[i]}"); fi
+    done
+}
+
+# A snapshot to come back to. The next ones come with every pacman run.
+first_snapshot() {
+    if (( dry_run )) || [[ ! -f /etc/snapper/configs/root ]]; then return 0; fi
+    if sudo snapper -c root --csvout list --columns number | grep -q '^[1-9]'; then return 0; fi
+    step "First snapshot"
+    if sudo snapper -c root create --cleanup-algorithm number --userdata important=yes \
+        --description "Veonar installed"; then
+        ok "made. GRUB lists it under its snapshots"
+    else
+        warn "no snapshot made. The next one comes with the next pacman run"
+    fi
+}
+
+run_install() {
+    local all=() packages=() group chosen=()
+    [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
+    part_pacman
+    if (( ! dry_run )) && ! has_repo "$PACMAN_CONF" veonar; then
+        die "Veonar needs its package repository. Say yes to it, then try again"
+    fi
+
+    choose_groups
+    mapfile -t all < <(groups_of Default)
+    all+=("${chosen[@]}")
+    if [[ " ${all[*]} " == *' ai '* && " ${all[*]} " != *' nvidia '* ]]; then
+        warn "the group ai needs an Nvidia card and the group nvidia"
+    fi
+    # GRUB's package alone doesn't make a computer start with it, and that can't be done blindly.
+    if (( ! dry_run )) && ! sudo test -f /boot/grub/grub.cfg; then
+        warn "this computer doesn't start with GRUB, so the group boot is left out"
+        mapfile -t all < <(printf '%s\n' "${all[@]}" | grep -vx boot)
+    fi
+    if [[ " ${all[*]} " =~ ' '(nvidia|gaming)' ' ]] && ! has_repo "$PACMAN_CONF" multilib; then
+        die "nvidia and gaming need [multilib]. Say yes to it, then try again"
+    fi
+
+    step "Packages"
+    for group in "${all[@]}"; do mapfile -t -O "${#packages[@]}" packages < <(missing_packages "$group"); done
+    if ! pacman -Q veonar >/dev/null 2>&1; then packages+=(veonar); fi
+    mapfile -t -O "${#packages[@]}" packages < <(choose_packages desktop "${all[@]}")
+    info "groups: ${all[*]}"
+    if (( ${#packages[@]} )); then
+        info "${#packages[@]} packages, and what they need. pacman shows the total and asks"
+        if (( dry_run )); then
+            info "would install: ${packages[*]}"
+        else
+            sudo pacman -Syu --needed -- "${packages[@]}" || die "nothing installed. Try again: veonar-setup install"
+        fi
+    else
+        ok "all installed"
+    fi
+
+    # Each group's own settings. The driver first: the startup image needs it.
+    if [[ " ${all[*]} " == *' nvidia '* ]]; then step "Group nvidia"; setup_group_nvidia; fi
+    for group in "${all[@]}"; do
+        if [[ $group != nvidia ]] && declare -F "setup_group_$group" >/dev/null; then
+            step "Group $group"
+            "setup_group_$group"
+        fi
+    done
+    part_login
+    part_keyboard
+    part_locale
+    part_services
+    first_snapshot
+
+    if [[ -e $FIRST_LOGIN ]] && (( ! dry_run )); then sudo rm -f "$FIRST_LOGIN"; fi
+    step "Done"
+    if (( dry_run )); then info "this only showed what would happen"; return; fi
+    info "restart, and Veonar's login screen appears: systemctl reboot"
+    info "your own packages and settings: veonar-personal (docs/personal.md)"
+}
+
 if (( choices )); then choose_packages "${groups[@]}"; exit 0; fi
+if (( install )); then run_install; exit 0; fi
 if (( add )); then
     [[ -d $GROUPS_DIR ]] || die "the lists are missing: $GROUPS_DIR"
     if (( ! ${#groups[@]} )); then list_groups; exit 0; fi

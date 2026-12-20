@@ -1,110 +1,142 @@
 #!/usr/bin/env bash
-# install.sh — set up Veonar on an Arch Linux system.
+# install.sh — turns a fresh Arch Linux into Veonar. Run it as your normal user:
 #
-# Run as your normal user from the repo:  ./install.sh [options]
+#   curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh | bash
 #
-#   --dry-run          print every action, change nothing
-#   --yes              accept the default answer to every question
-#   --with g1,g2       optional groups to install (skips the questions),
-#                      e.g. --with nvidia,containers  (see packages/*.txt)
-#   --personal [FROM]  afterwards, add your own things with bin/veonar-personal. FROM is a
-#                      folder or a git address; default: the folder veonar-personal next to
-#                      this one, or the one used last time (docs/personal.md)
-#   --only s1,s2       run only these steps (checks always runs)
-#   -h, --help         show this help
-#
-# Steps: checks, packages, system, home, services, extras
-# Each step is safe to run again.
-
+# It adds Veonar's package repository and its key, then `veonar-setup install` does the rest:
+# it asks which optional groups you want, installs everything and sets it up.
+# Options go to veonar-setup, with "bash -s --" in front when piped:
+#   --with g1,g2   the optional groups, without the list to choose from
+#   --yes          the suggested answer to every question
+#   --dry-run      only show what would happen
 set -euo pipefail
 
-VEONAR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export VEONAR_DIR
+MAIN_KEY=4F98A6FA852946147257CFEED2FA34F00591F225    # as in keys/README.md
+KEY_URL=https://git.flouda.net/veonar/veonar/raw/branch/main/keys/veonar.asc
+REPO_CONF=/etc/pacman.d/veonar.conf
+INCLUDE='Include = /etc/pacman.d/veonar*.conf'    # as in bin/veonar-setup
 
-DRY_RUN=0 ASSUME_YES=0 WITH_GROUPS='' ONLY_STEPS='' PERSONAL=0 PERSONAL_FROM=''
-STEPS=(packages system home services extras)
-
-usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
-
-while (( $# )); do
-    case $1 in
-        --dry-run) DRY_RUN=1 ;;
-        --yes)     ASSUME_YES=1 ;;
-        --personal)
-            PERSONAL=1
-            if [[ -n ${2:-} && $2 != -* ]]; then PERSONAL_FROM=$2; shift; fi ;;
-        --with)    WITH_GROUPS=${2:?--with needs a list}; shift ;;
-        --only)    ONLY_STEPS=${2:?--only needs a list}; shift ;;
-        -h|--help) usage; exit 0 ;;
-        *) echo "unknown option: $1" >&2; usage >&2; exit 1 ;;
-    esac
-    shift
-done
-
-# shellcheck source=install/lib.sh
-source "$VEONAR_DIR/install/lib.sh"
-# shellcheck source=install/checks.sh
-source "$VEONAR_DIR/install/checks.sh"
-# shellcheck source=install/packages.sh
-source "$VEONAR_DIR/install/packages.sh"
-# shellcheck source=install/system.sh
-source "$VEONAR_DIR/install/system.sh"
-# shellcheck source=install/services.sh
-source "$VEONAR_DIR/install/services.sh"
-# shellcheck source=install/extras.sh
-source "$VEONAR_DIR/install/extras.sh"
-
-# The files in the home folder that load the packages' settings. Links into this folder are
-# made by veonar-dev; those that are there stay.
-step_home() {
-    if (( ! DRY_RUN )) && ! pacman -Q veonar-core veonar-dotfiles >/dev/null 2>&1; then
-        die "Veonar's packages aren't installed (run step 'packages' first)"
-    fi
-    veonar_setup home
-}
-
-# A first snapshot, to come back to. The next ones are made whenever pacman runs.
-first_snapshot() {
-    if (( DRY_RUN )) || [[ ! -f /etc/snapper/configs/root ]]; then return 0; fi
-    if sudo snapper -c root --csvout list --columns number | grep -q '^[1-9]'; then return 0; fi
-    step "First snapshot"
-    if sudo snapper -c root create --cleanup-algorithm number --userdata important=yes \
-        --description "Veonar installed"; then
-        ok "made. GRUB lists it under its snapshots"
-    else
-        warn "no snapshot made. The next one comes with the next pacman run"
-    fi
-}
-
-# ---- main --------------------------------------------------------------------
-if (( DRY_RUN )); then warn "dry-run: nothing will be changed"; fi
-IFS=, read -r -a only <<< "$ONLY_STEPS"
-for s in "${only[@]}"; do
-    [[ " checks ${STEPS[*]} " == *" $s "* ]] || die "no such step: $s (there are: checks ${STEPS[*]})"
-done
-
-step_checks
-
-for s in "${STEPS[@]}"; do
-    if [[ -n $ONLY_STEPS && ",$ONLY_STEPS," != *",$s,"* ]]; then
-        continue
-    fi
-    "step_$s"
-done
-
-if (( PERSONAL )); then
-    beside=${VEONAR_DIR%/*}/veonar-personal own=()
-    if [[ -n $PERSONAL_FROM ]]; then own=("$PERSONAL_FROM" "$beside"); elif [[ -d $beside ]]; then own=("$beside"); fi
-    if (( DRY_RUN )); then own+=(--dry-run); fi
-    if (( ASSUME_YES )); then own+=(--yes); fi
-    "$VEONAR_DIR/bin/veonar-personal" "${own[@]}"
+# Everything is in functions and starts on the last line: piped into bash, the script is read
+# completely before anything runs. Questions are read from the terminal, not from the pipe.
+if [[ -t 1 ]]; then
+    bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+else
+    bold='' green='' yellow='' red='' reset=''
 fi
+step() { printf '\n%s==> %s%s\n' "$bold" "$*" "$reset"; }
+ok()   { printf '%s  ok%s %s\n' "$green" "$reset" "$*"; }
+info() { printf '  -> %s\n' "$*"; }
+warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
+die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-if [[ -z $ONLY_STEPS ]]; then first_snapshot; fi
+ask() {
+    local answer
+    read -r -p "  ?? $1 [Y/n] " answer < /dev/tty || die "no terminal to ask in"
+    [[ ${answer:-y} =~ ^[Yy] ]]
+}
 
-# Put there by veonar-install (iso/live/first-login.sh): no longer needed after a full run.
-first_login=/etc/profile.d/veonar-first-login.sh
-if [[ -z $ONLY_STEPS && -e $first_login ]]; then run sudo rm "$first_login"; fi
+checks() {
+    step "Checking this computer"
+    [[ $EUID -ne 0 ]] || die "run this as your normal user, not root: it uses sudo when needed"
+    [[ -f /etc/arch-release ]] || die "this isn't Arch Linux"
+    command -v sudo >/dev/null || die "sudo isn't installed"
+    [[ -e /dev/tty ]] && : < /dev/tty || die "this needs a terminal for its questions"
+    if ! ping -c1 -W3 archlinux.org >/dev/null 2>&1; then die "no internet connection (archlinux.org)"; fi
+    ok "Arch Linux, as $USER, online"
+    if [[ $(findmnt -no FSTYPE /) != btrfs ]]; then
+        warn "the root isn't btrfs: no snapshots, and no starting into an older state"
+        ask "Go on anyway?" || exit 1
+    fi
+    if [[ ! -d /sys/firmware/efi ]]; then warn "this computer starts in legacy BIOS mode. Veonar is only tested with UEFI"; fi
+}
 
-step "Done"
-if (( DRY_RUN )); then info "this was a dry-run — run again without --dry-run to apply"; fi
+# The key: next to this file, or downloaded. Either way it must have the fingerprint above.
+get_key() {
+    local here file=$tmp/veonar.asc fingerprint
+    here=$(dirname -- "${BASH_SOURCE[0]:-}" 2>/dev/null) || here=''
+    if [[ -n ${BASH_SOURCE[0]:-} && -f $here/keys/veonar.asc ]]; then
+        cp -- "$here/keys/veonar.asc" "$file"
+    else
+        curl -fsSL --proto '=https' -o "$file" "$KEY_URL" || die "could not download Veonar's key: $KEY_URL"
+    fi
+    mkdir -p -m 700 "$tmp/gnupg"
+    fingerprint=$(gpg --homedir "$tmp/gnupg" --batch --show-keys --with-colons "$file" 2>/dev/null \
+        | awk -F: '/^fpr:/ {print $10; exit}')
+    [[ $fingerprint == "$MAIN_KEY" ]] || die "the downloaded key isn't Veonar's. Nothing was changed"
+}
+
+# Arch ships [multilib] as two comment lines.
+add_multilib() {
+    awk '
+        /^#[[:space:]]*\[multilib\][[:space:]]*$/ { print "[multilib]"; in_it = 1; next }
+        in_it && /^#[[:space:]]*Include/          { sub(/^#[[:space:]]*/, ""); in_it = 0 }
+        { print }
+    ' "$1"
+}
+
+# Before the first repository: pacman prefers the one listed first.
+add_include() {
+    awk -v line="$INCLUDE" '
+        !done && /^[[:space:]]*\[/ && !/^[[:space:]]*\[options\]/ {
+            print "# Veonar'"'"'s package repository (added by veonar-setup)"; print line; print ""; done = 1
+        }
+        { print }
+    ' "$1"
+}
+
+add_repository() {
+    local conf=/etc/pacman.conf new=$tmp/pacman.conf
+    step "Veonar's package repository"
+    sudo pacman-key --add "$tmp/veonar.asc" >/dev/null
+    sudo pacman-key --lsign-key "$MAIN_KEY" >/dev/null
+    ok "pacman trusts Veonar's key"
+
+    # veonar-conf brings this file; pacman replaces this copy with it.
+    if [[ ! -f $REPO_CONF ]]; then
+        # $arch is for pacman
+        # shellcheck disable=SC2016
+        printf '%s\n' '# Veonar'"'"'s package repository. veonar-conf replaces this file.' \
+            '[veonar]' 'SigLevel = Required' 'Server = https://repo.veonar.io/veonar/$arch' > "$tmp/veonar.conf"
+        sudo install -m 644 "$tmp/veonar.conf" "$REPO_CONF"
+    fi
+    cp "$conf" "$new"
+    if ! grep -qxF -- "$INCLUDE" "$new" && ! grep -qx '\[veonar\]' "$new"; then add_include "$conf" > "$new"; fi
+    # Steam and Nvidia's driver need its 32-bit packages
+    add_multilib "$new" > "$new.2" && mv "$new.2" "$new"
+    if ! cmp -s "$conf" "$new"; then
+        pacman-conf --config "$new" --repo-list | grep -qx veonar || die "pacman can't read the new $conf. Nothing was changed"
+        if [[ ! -e $conf.veonar-bak ]]; then sudo cp -a "$conf" "$conf.veonar-bak"; fi
+        sudo install -m 644 "$new" "$conf"
+    fi
+    ok "pacman.conf has Veonar's repository and [multilib] (before: $conf.veonar-bak)"
+}
+
+main() {
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    checks
+    if [[ " $* " == *' --dry-run '* ]]; then
+        info "a dry-run needs Veonar's repository. Without --dry-run, this adds it first"
+        command -v veonar-setup >/dev/null || exit 0
+        exec veonar-setup install "$@" < /dev/tty
+    fi
+    if ! pacman -Q veonar-conf veonar-keyring >/dev/null 2>&1; then
+        cat <<'EOF'
+
+  This installs Veonar. First it adds Veonar's package repository and its key
+  to pacman, then it asks which optional groups you want, and installs and
+  sets up everything. It asks before each change on the way.
+
+EOF
+        ask "Start?" || exit 0
+        sudo -v || die "this needs sudo"
+        get_key
+        add_repository
+        step "Veonar's setup"
+        sudo pacman -Syu --needed --overwrite "${REPO_CONF#/}" veonar-keyring veonar-conf \
+            || die "veonar-conf isn't installed. It's safe to try again"
+    fi
+    exec veonar-setup install "$@" < /dev/tty
+}
+
+main "$@"

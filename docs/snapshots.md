@@ -13,7 +13,7 @@
 All subvolumes sit at the top level of the btrfs filesystem, side by side.
 The snapshot subvolumes are **not** inside `@` / `@home`: replacing `@` during a rollback must not take the snapshot history with it.
 
-`install.sh` (system step) sets this up: after `snapper create-config`, it replaces the nested `.snapshots` with the top-level subvolume and adds an `/etc/fstab` line (backup: `/etc/fstab.veonar-bak`). It only does that while `.snapshots` is empty; an existing system with snapshots gets a warning instead — convert it by hand (below) or start fresh.
+`veonar-setup` (part `snapshots`) sets this up: after `snapper create-config`, it replaces the nested `.snapshots` with the top-level subvolume and adds an `/etc/fstab` line (backup: `/etc/fstab.veonar-bak`). It only does that while `.snapshots` is empty; an existing system with snapshots gets a warning instead — convert it by hand (below) or start fresh.
 
 ## Rolling back root
 
@@ -34,4 +34,4 @@ This deletes the snapshots in it.
 sudo btrfs subvolume delete /.snapshots/*/snapshot && sudo rm -rf /.snapshots/*
 sudo btrfs subvolume delete /.snapshots
 ```
-Then run `./install.sh --only system`; it creates `@snapshots` and the fstab entry. Same for `/home/.snapshots`.
+Then run `veonar-setup snapshots`; it creates `@snapshots` and the fstab entry. Same for `/home/.snapshots`.

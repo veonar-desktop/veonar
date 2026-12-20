@@ -1,4 +1,4 @@
-# The computer itself: kernel, firmware and basic tools. Only install.sh uses this list.
+# Default: the computer itself: kernel, firmware and basic tools
 # One package per line. '#' starts a comment. '# AUR' marks AUR packages.
 
 base

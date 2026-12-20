@@ -31,7 +31,7 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 2. Where a program also reads an extra file, Veonar ships that one and leaves Arch's alone.
 3. For the rest, a Veonar command makes the change: once when installing, later only after asking. A package update never does it by itself.
 
-`install.sh` follows rule 2 already. For rule 3 the command is `veonar-setup`, which `install.sh` runs too. On systems set up before, it puts the originals back for the files it no longer replaces.
+For rule 3 the command is `veonar-setup`, which also does the installation (`veonar-setup install`).
 
 | File | Rule | How |
 |---|---|---|

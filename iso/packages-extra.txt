@@ -13,7 +13,7 @@ memtest86+-efi
 archinstall
 arch-install-scripts
 
-# --- Veonar's own packages (install/packages.sh adds them on an installed system) ---
+# --- Veonar's own packages (veonar-setup install adds them on an installed system) ---
 veonar-keyring
 veonar-theme  # brings veonar-artwork
 

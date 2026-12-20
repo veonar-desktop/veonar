@@ -8,7 +8,7 @@ veonar-personal https://example.com/me/my-veonar.git     # gets it into ~/veonar
 veonar-personal                                          # again, with the folder used last time
 ```
 
-It shows what is missing and asks before each part; `--dry-run` only shows it. `install.sh --personal` does the same at the end of an installation.
+It shows what is missing and asks before each part; `--dry-run` only shows it. `veonar-setup install` points to it at the end of an installation.
 
 Keep the folder: your configuration files are links into it. Veonar gets it once and never updates it, that's up to you (`git pull`). It can install any package and run its own script, so only use a repository you trust.
 

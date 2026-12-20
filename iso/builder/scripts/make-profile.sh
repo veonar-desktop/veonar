@@ -117,7 +117,7 @@ done < "$repo/iso/services.txt"
 mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
 ln -s /etc/systemd/system/pacman-init.service "$root/etc/systemd/system/multi-user.target.wants/"
 
-# ---- programs and theme, as in install/system.sh and install/extras.sh ----
+# ---- programs and theme, as veonar-setup and the packages set them up ----
 for f in "$repo"/bin/*; do install -D -m 755 "$f" "$root/usr/local/bin/${f##*/}"; done
 for e in vi vim; do ln -s /usr/bin/nvim "$root/usr/local/bin/$e"; done
 share=$root/usr/share/veonar
