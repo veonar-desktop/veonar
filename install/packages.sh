@@ -40,15 +40,37 @@ OLD_COPIES=(
     /etc/xdg/kdenliverc
     /etc/xdg/veonar/qt.qss
     /etc/xdg/veonar/arrow-down.svg
+    /etc/xdg/mimeapps.list
+    /etc/dconf/db/local.d/00-veonar
+    /etc/dconf/profile/user
+    /etc/default/grub.d/veonar.cfg
+    /etc/firefox/policies/policies.json
+    /etc/mkinitcpio.conf.d/veonar.conf
+    /etc/mkinitcpio.conf.d/nvidia.conf
+    /etc/modprobe.d/nvidia.conf
+    /etc/pacman.d/veonar.conf
 )
 
-# keep_own_settings — if one of those files in /etc isn't Veonar's version, keep it as
-# FILE.veonar-bak before the package replaces it.
-keep_own_settings() {
-    local f
+# replace_old_copies — fills REPLACE with the pacman options for those that are still there and
+# belong to no package. A file in /etc that isn't Veonar's version is kept as FILE.veonar-bak.
+replace_old_copies() {
+    local f path dir backup
+    REPLACE=()
     for f in "${OLD_COPIES[@]}"; do
-        [[ $f == /etc/* && -f $f && ! -e $f.veonar-bak ]] || continue
-        cmp -s "$VEONAR_DIR/theme$f" "$f" || run sudo cp -a "$f" "$f.veonar-bak"
+        path=${f%/\*}
+        [[ -e $path ]] || continue
+        if pacman -Qqo "$path" >/dev/null 2>&1; then continue; fi
+        REPLACE+=(--overwrite "${f#/}")
+
+        [[ $f == /etc/* ]] || continue
+        backup=$f.veonar-bak
+        # dconf reads every file in its folder, backups too
+        if [[ $f == /etc/dconf/* ]]; then backup=/etc/dconf/${f##*/}.veonar-bak; fi
+        if [[ -e $backup ]]; then continue; fi
+        for dir in theme/etc conf nvidia; do
+            if cmp -s "$VEONAR_DIR/$dir/${f#/etc/}" "$f"; then continue 2; fi
+        done
+        run sudo cp -a "$f" "$backup"
     done
 }
 
@@ -63,6 +85,17 @@ remove_old_copies() {
     if [[ -e /etc/pacman.d/hooks/veonar-papirus-folders.hook ]]; then
         run sudo rm /etc/pacman.d/hooks/veonar-papirus-folders.hook
     fi
+    if [[ -e /usr/local/bin/veonar-setup ]]; then
+        run sudo rm -f /usr/local/bin/veonar-setup /usr/local/bin/veonar-setup.veonar-bak
+    fi
+    if [[ -e /etc/systemd/system/grub-btrfsd.service.d/veonar.conf ]]; then
+        run sudo rm /etc/systemd/system/grub-btrfsd.service.d/veonar.conf
+        run sudo systemctl daemon-reload
+    fi
+    # Not needed: ddcutil loads the module itself
+    if [[ $(cat /etc/modules-load.d/i2c.conf 2>/dev/null) == i2c-dev ]]; then
+        run sudo rm /etc/modules-load.d/i2c.conf
+    fi
 }
 
 step_packages() {
@@ -70,7 +103,10 @@ step_packages() {
 
     # pacman.conf first: groups nvidia and gaming need [multilib]. veonar-setup shows the
     # changes and asks; what it needs has to be in place before.
-    install_system_file "$VEONAR_DIR/conf/pacman.d/veonar.conf" /etc/pacman.d/veonar.conf
+    # (Once veonar-conf is installed, the first file is its business.)
+    if ! pacman -Q veonar-conf >/dev/null 2>&1; then
+        install_system_file "$VEONAR_DIR/conf/pacman.d/veonar.conf" /etc/pacman.d/veonar.conf
+    fi
     install_system_file "$VEONAR_DIR/keys/veonar.asc" /usr/share/veonar/veonar.asc
     veonar_setup pacman
 
@@ -94,16 +130,15 @@ step_packages() {
     if (( ! ${DRY_RUN:-0} )) && ! grep -qx veonar <<< "$(pacman-conf --repo-list)"; then
         die "Veonar's packages come from its own repository. Run this again and say yes to it"
     fi
-    official+=(veonar-keyring veonar-theme)    # veonar-theme brings veonar-artwork
-    local replace=()
-    if ! pacman -Q veonar-artwork veonar-theme >/dev/null 2>&1; then
-        keep_own_settings
-        for f in "${OLD_COPIES[@]}"; do replace+=(--overwrite "${f#/}"); done
+    official+=(veonar-keyring veonar-theme veonar-conf)    # veonar-theme brings veonar-artwork
+    if [[ " ${SELECTED_GROUPS[*]} " == *' nvidia '* ]] || pacman -Q nvidia-utils >/dev/null 2>&1; then
+        official+=(veonar-nvidia)
     fi
 
     # Veonar uses no AUR. Only your own packages.txt (--personal) may list AUR packages.
     (( ${#aur[@]} == 0 )) || die "AUR packages in Veonar's lists: ${aur[*]}"
 
-    run sudo pacman -Syu --needed "${replace[@]}" "${official[@]}"
+    replace_old_copies
+    run sudo pacman -Syu --needed "${REPLACE[@]}" "${official[@]}"
     remove_old_copies
 }

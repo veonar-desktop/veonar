@@ -54,6 +54,7 @@ step_extras() {
     # Veonar's own commands (bin/) → /usr/local/bin
     local f
     for f in "$VEONAR_DIR"/bin/*; do
+        [[ ${f##*/} != veonar-setup ]] || continue    # comes with the package veonar-conf
         install_system_file "$f" "/usr/local/bin/${f##*/}" 755
     done
 

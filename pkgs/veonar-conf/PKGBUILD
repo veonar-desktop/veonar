@@ -1,0 +1,47 @@
+# Maintainer: flouda
+#
+# Veonar's settings for the whole system, and veonar-setup. Build it in this folder: makepkg.
+# It packages what is committed in this repository, not unsaved or uncommitted changes.
+#
+# Not for the live ISO: the startup hooks would replace the ones it starts with.
+
+pkgname=veonar-conf
+pkgver=1
+pkgrel=1
+pkgdesc="System settings of the Veonar desktop"
+arch=('any')
+url="https://veonar.io"
+license=('GPL-3.0-or-later')
+# grub-btrfs: mkinitcpio.conf.d/veonar.conf names its hook, and without that no startup image
+# can be built. The others are for veonar-setup and dconf's defaults.
+depends=('bash' 'btrfs-progs' 'dconf' 'diffutils' 'gawk' 'grub' 'grub-btrfs' 'mkinitcpio'
+         'pacman' 'sudo' 'util-linux' 'veonar-keyring')
+makedepends=('git')
+optdepends=('snapper: snapshots'
+            'ufw: firewall'
+            'gnome-keyring: unlocked when you log in'
+            'veonar-theme: the GRUB theme')
+# Settings: pacman keeps your own changes
+backup=('etc/dconf/db/local.d/00-veonar'
+        'etc/dconf/profile/user'
+        'etc/default/grub.d/veonar.cfg'
+        'etc/firefox/policies/policies.json'
+        'etc/mkinitcpio.conf.d/veonar.conf'
+        'etc/pacman.d/veonar.conf'
+        'etc/xdg/mimeapps.list')
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+package() {
+    cd "$srcdir/veonar"
+    local f
+    for f in "${backup[@]}"; do
+        install -Dm644 "conf/${f#etc/}" "$pkgdir/$f"
+    done
+
+    # In /usr/lib: pacman tells systemd about new files there
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system/grub-btrfsd.service.d" \
+        conf/systemd/system/grub-btrfsd.service.d/veonar.conf
+
+    install -Dm755 -t "$pkgdir/usr/bin" bin/veonar-setup
+}

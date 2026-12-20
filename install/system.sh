@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# install/system.sh — copy conf/ (and nvidia/) into /etc, then rebuild what depends on it.
+# install/system.sh — the login screen and the rest of the system, then rebuild what depends on
+# the settings in the packages veonar-conf and veonar-nvidia.
 
 # The theme is in /usr/share (package veonar-theme). GRUB gets a copy in /boot, which it can
 # read even if the rest of the disk is encrypted.
@@ -73,8 +74,8 @@ check_greetd_config() {
     ok "greetd accepts its config"
 }
 
-# Veonar's login screen. Runs before conf/ is copied: greetd's config starts it, so it must
-# be there first, even if a later step fails.
+# Veonar's login screen. The files in order: what greetd starts must be there before the
+# config that names it, even if a later step fails.
 install_greeter() {
     local f
     for f in shell.qml LoginView.qml Theme.qml hyprland.lua keyboard.lua veonar.png; do
@@ -133,8 +134,46 @@ ensure_locale() {
     run sudo locale-gen
 }
 
+# newer_than BUILT FILE... — true if one of the files was put in place after BUILT was made, or
+# if BUILT is missing. Unlike CHANGED_FILES, this also sees what pacman installed, and what an
+# earlier run didn't get to.
+newer_than() {
+    local built=$1 as_root=sudo made f
+    shift
+    # Often only root can read /boot. A dry-run never asks for sudo, so it may not know.
+    if (( ${DRY_RUN:-0} )); then as_root=''; fi
+    if ! made=$($as_root stat -c %Y "$built" 2>/dev/null); then
+        if (( ${DRY_RUN:-0} )); then info "can't look at $built in a dry-run"; return 1; fi
+        return 0
+    fi
+    for f in "$@"; do
+        # ctime: pacman gives a file the time the package was built, not the one of installing
+        if [[ -e $f ]] && (( $(stat -c %Z "$f") > made )); then return 0; fi
+    done
+    return 1
+}
+
+# True if a kernel's startup image is older than the settings it is built from.
+startup_image_is_old() {
+    local preset image
+    for preset in /etc/mkinitcpio.d/*.preset; do
+        [[ -f $preset ]] || continue
+        # shellcheck source=/dev/null
+        image=$(source "$preset"; echo "${default_image:-${default_uki:-}}")
+        [[ -n $image ]] || continue
+        if newer_than "$image" /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf /etc/modprobe.d/*.conf; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 step_system() {
-    step "System configuration (conf/ → /etc)"
+    step "System configuration"
+
+    if (( ! ${DRY_RUN:-0} )) && ! pacman -Q veonar-conf veonar-theme >/dev/null 2>&1; then
+        die "Veonar's packages aren't installed (run step 'packages' first)"
+    fi
 
     veonar_setup snapshots
 
@@ -142,35 +181,14 @@ step_system() {
     ensure_keyboard
     install_greeter
 
-    # conf/<path> → /etc/<path>
-    local f rel
-    while IFS= read -r -d '' f; do
-        rel=${f#"$VEONAR_DIR/conf/"}
-        [[ $rel == README.md ]] && continue
-        # Veonar's hooks include grub-btrfs-overlayfs: never install it without
-        # grub-btrfs, or the next kernel update fails to build the initramfs.
-        if [[ $rel == mkinitcpio.conf.d/veonar.conf ]] && ! pacman -Q grub-btrfs >/dev/null 2>&1; then
-            warn "skipping /etc/mkinitcpio.conf.d/veonar.conf: it needs grub-btrfs, which is not installed (run step 'packages' first)"
-            continue
-        fi
-        install_system_file "$f" "/etc/$rel"
-    done < <(find "$VEONAR_DIR/conf" -type f -print0 | sort -z)
+    install_system_file "$VEONAR_DIR/conf/systemd/system/greetd.service.d/veonar.conf" \
+        /etc/systemd/system/greetd.service.d/veonar.conf
 
-    # Only now that Veonar's own files are in place
     restore_originals
-
-    # nvidia/<path> → /etc/<path>, only on systems with the Nvidia driver
-    if pacman -Q nvidia-utils >/dev/null 2>&1; then
-        while IFS= read -r -d '' f; do
-            rel=${f#"$VEONAR_DIR/nvidia/"}
-            install_system_file "$f" "/etc/$rel"
-        done < <(find "$VEONAR_DIR/nvidia" -type f -print0 | sort -z)
-    else
-        info "no Nvidia driver installed — skipping nvidia/"
-    fi
 
     install_grub_theme
 
+    local f
     # Firefox: the default profile, Veonar's look, and the launcher entry that opens it
     for f in "$VEONAR_DIR"/core/firefox/*.{json,css}; do
         install_system_file "$f" "/usr/share/veonar/firefox/${f##*/}"
@@ -188,7 +206,7 @@ step_system() {
         CHANGED_FILES+=("$stray")
     done
 
-    # Compile the desktop defaults (conf/dconf) into the database apps read.
+    # The desktop defaults, compiled into the database apps read. pacman does it for veonar-conf.
     if ! command -v dconf >/dev/null; then
         warn "dconf not installed — desktop defaults not compiled"
     elif changed '/etc/dconf/*' || [[ ! -f /etc/dconf/db/local ]]; then
@@ -205,14 +223,15 @@ step_system() {
     veonar_setup login firewall startup
 
     # Rebuild only what changed.
-    if changed /etc/mkinitcpio.conf || changed '/etc/mkinitcpio.conf.d/*' || changed '/etc/modprobe.d/*'; then
+    if changed /etc/mkinitcpio.conf || startup_image_is_old; then
         run sudo mkinitcpio -P \
             || die "mkinitcpio failed — do NOT reboot until the errors above are fixed (then re-run: ./install.sh --only system)"
     else
         ok "initramfs: nothing to rebuild"
     fi
 
-    if changed '/etc/default/grub*' || changed /boot/grub/themes/poly-dark; then
+    if changed /etc/default/grub || changed /boot/grub/themes/poly-dark \
+        || newer_than /boot/grub/grub.cfg /etc/default/grub /etc/default/grub.d/*.cfg; then
         run sudo grub-mkconfig -o /boot/grub/grub.cfg
         # Not if the user kept a unified image: then there is no such entry
         if (( ! DRY_RUN )) && [[ -x /etc/grub.d/10_linux ]] && ! sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg; then

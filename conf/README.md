@@ -1,22 +1,21 @@
 # conf/ — Veonar's system configuration
 
 Files here mirror `/etc`: `conf/xdg/mimeapps.list` → `/etc/xdg/mimeapps.list`, `conf/pacman.d/veonar.conf` → `/etc/pacman.d/veonar.conf`, and so on.
-They are root-owned system files, so the installer **copies** them (no symlinks).
+They are root-owned system files, so they are **copies** (no symlinks): a change here reaches a system with the next version of the package `veonar-conf`. Only greetd's two files are still copied by the installer.
 
-Nvidia-specific files live in `nvidia/` (e.g. `nvidia/modprobe.d/nvidia.conf` → `/etc/modprobe.d/nvidia.conf`).
+Nvidia-specific files live in `nvidia/`, package `veonar-nvidia` (e.g. `nvidia/modprobe.d/nvidia.conf` → `/etc/modprobe.d/nvidia.conf`).
 
 | File | Change from the package default | Notes |
 |---|---|---|
 | `pacman.d/veonar.conf` | Veonar's package repository | Loaded by one line in `/etc/pacman.conf`, which `veonar-setup` adds after asking |
 | `firefox/policies/policies.json` | Firefox for every profile: no data collection or studies, Strict tracking protection, HTTPS-Only, AI off, DuckDuckGo, uBlock Origin, blank start page, no sponsored content, no question about the default browser | Data collection and tracking protection are locked, the rest can be changed in Firefox. What it does: `docs/firefox.md` |
 | `xdg/mimeapps.list` | Veonar's default apps (Firefox, nemo, eog, mpv, Text Editor, File Roller, Thunderbird; PDFs in Firefox) | System-wide; `~/.config/mimeapps.list` overrides per user |
-| `dconf/profile/user`, `dconf/db/local.d/00-veonar` | Desktop defaults (gsettings): GTK/icon/cursor theme, dark mode, kitty as nemo's terminal | System-wide; a user's own settings win. The installer runs `dconf update`. |
-| `systemd/system/grub-btrfsd.service.d/veonar.conf` | Rebuilds GRUB's snapshot menu at every boot | Covers reboots right after a pacman run |
+| `dconf/profile/user`, `dconf/db/local.d/00-veonar` | Desktop defaults (gsettings): GTK/icon/cursor theme, dark mode, kitty as nemo's terminal | System-wide; a user's own settings win. pacman compiles them after installing |
+| `systemd/system/grub-btrfsd.service.d/veonar.conf` | Rebuilds GRUB's snapshot menu at every boot | Covers reboots right after a pacman run. Installed to `/usr/lib/systemd/system/` |
 | `mkinitcpio.conf.d/veonar.conf` | Classic `udev`-based hooks + `grub-btrfs-overlayfs` (bootable snapshots) | Read after `/etc/mkinitcpio.conf`. Nvidia modules: `nvidia/mkinitcpio.conf.d/nvidia.conf` |
 | `default/grub.d/veonar.cfg` | `GRUB_THEME` (poly-dark) | Read after `/etc/default/grub`, so kernel options there stay. Theme files: `theme/grub/poly-dark/` |
 | `veonar/greetd.toml` | Starts Veonar's login screen (`bin/veonar-greeter`, `core/greeter/`) | Used instead of `/etc/greetd/config.toml`. Falls back to tuigreet; the file says how to switch back for good |
 | `systemd/system/greetd.service.d/veonar.conf` | Starts greetd with `/etc/veonar/greetd.toml`; plain text login on the first screen if it can't start | |
-| `modules-load.d/i2c.conf` | Loads `i2c-dev` | Needed by ddcutil |
 
 Not tracked on purpose:
 - `locale.gen`, `locale.conf`, `vconsole.conf` — installer choices, not fixed files
@@ -37,7 +36,10 @@ Decided on 2026-12-20. Two packages can't own the same file, so there are three 
 | File | Rule | How |
 |---|---|---|
 | GTK, Qt, KDE | 1 | In `theme/etc/`, package `veonar-theme`. So is the pacman hook for the folder color |
-| Firefox policies, dconf, default apps, `modules-load.d`, both systemd drop-ins | 1 | As they are |
+| Firefox policies, dconf, default apps, the drop-in for `grub-btrfsd` | 1 | Package `veonar-conf` |
+| greetd's config and drop-in | 1 | Come with `veonar-core`, like the login screen they start |
+| `nvidia/` | 1 | Package `veonar-nvidia` |
+| `modules-load.d/i2c.conf` | not needed | ddcutil brings the same file |
 | `mkinitcpio.conf` | 2 | `HOOKS` in `/etc/mkinitcpio.conf.d/veonar.conf`, which is read after the main file. Same package as the dependency on `grub-btrfs`: without its hook no initramfs can be built |
 | `default/grub` | 2 | The theme in `/etc/default/grub.d/veonar.cfg`. Kernel options set by archinstall or the user stay |
 | `greetd/config.toml` | 2 | A config of our own, named with `--config` in our drop-in for `greetd.service` |
