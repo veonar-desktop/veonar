@@ -7,6 +7,3 @@ snap-pac
 grub-btrfs
 
 linux-headers  # only for building kernel modules
-
-# --- not allowed on an ISO that is passed on ---
-obsidian  # its terms forbid redistribution (obsidian.md/terms); install.sh downloads it from Arch

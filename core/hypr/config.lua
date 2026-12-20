@@ -50,12 +50,12 @@ for name, cmd in pairs(personal.apps or {}) do app[name] = cmd end
 -- Apps waiting on the magic workspaces, ALT + 1..4. Started with the desktop.
 local magic = {
   app.browser,
-  "uwsm app -- obsidian",
+  "uwsm app -- apostrophe",
   "uwsm app -- gnome-text-editor",
   "uwsm app -- " .. app.fileManager,
 }
 -- What the cheatsheet calls them.
-local magic_names = { "browser", "Obsidian", "text editor", "files" }
+local magic_names = { "browser", "Markdown editor", "text editor", "files" }
 for i, cmd in pairs(personal.magic or {}) do   -- false leaves one empty
   magic[i] = cmd
   magic_names[i] = cmd and cmd:gsub("^uwsm app %-%- ", ""):match("^%S+") or "empty"
@@ -220,7 +220,7 @@ m.window_rules {
   -- app -> special/real workspace placement.
   -- `silent` is NOT a rule field — it rides inside the workspace value string.
   { match = { class = "^(kitty-magicterm)$" },  workspace = "special:magicterm silent" },
-  { match = { class = "^(md.obsidian.Obsidian)$" },          workspace = "special:magic2 silent" },
+  { match = { class = "^(org.gnome.gitlab.somas.Apostrophe)$" }, workspace = "special:magic2 silent" },
   { match = { class = "^(org.gnome.TextEditor)$" }, workspace = "special:magic3 silent" },
   { match = { class = "^(kitty-system-upgrade)$" }, workspace = "1" },
 
@@ -369,7 +369,7 @@ hl.on("hyprland.start", function()
     local bin = magic[i] and magic[i]:match("^uwsm app %-%- ([%w%-_.]+)")
     local found = bin and io.open("/usr/bin/" .. bin)
     if found then found:close() end
-    -- skip what isn't installed, e.g. Obsidian on the live ISO
+    -- skip what isn't installed: the default apps can be removed
     if magic[i] and (found or not bin) then
       hl.exec_cmd(magic[i], { workspace = "special:magic" .. i .. " silent" })
     end

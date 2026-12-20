@@ -24,7 +24,9 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] `veonar-setup`, a command for the changes no package can make. It shows them and asks first
 - [x] `veonar-theme`, and the installer uses our packages for theme, cursor and wallpaper
 - [x] `veonar-conf` and `veonar-nvidia`: the settings in `/etc`, and `veonar-setup`
-- [ ] The other packages: `veonar`, `veonar-core`, `veonar-dotfiles`
+- [ ] `veonar-core`, with `veonar-dev`: get this repository and work on Veonar with live links, and go back to the packages
+- [ ] `veonar-dotfiles`, with `veonar-personal`: add your own folder or git repository to an installed system
+- [ ] `veonar`, which brings all of them
 - [x] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
 - [ ] Hyprland with its libraries, and Quickshell, only in versions tested with Veonar. The rest always follows Arch
 - [ ] `veonar-upgrade` shows known problems before upgrading
@@ -42,9 +44,12 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
 - [ ] Wallpaper picker in the launcher
 - [ ] Snapshot manager: a window for `veonar-rollback`
+- [ ] Neovim: go through the whole configuration, and update the pinned plugins regularly
+- [ ] Cheatsheet: tabs for tmux and Neovim
 - [ ] Show the cheatsheet at the first login
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
-- [ ] Website with documentation on veonar.io
+- [ ] Documentation for users and for developers, reviewed as a whole
+- [ ] veonar.io, showing the same documentation as `docs/`
 
 ## Known issues
 
@@ -64,6 +69,5 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 
 ## Later
 
-- An open-source replacement for Obsidian, the one exception in the default apps
 - The terminal setup (zsh, tmux, Neovim) as a package for any Arch system
 - More wallpapers, if their license is clear

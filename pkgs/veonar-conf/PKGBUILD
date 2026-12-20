@@ -6,7 +6,7 @@
 # Not for the live ISO: the startup hooks would replace the ones it starts with.
 
 pkgname=veonar-conf
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc="System settings of the Veonar desktop"
 arch=('any')

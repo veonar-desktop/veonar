@@ -76,7 +76,7 @@ There is no download yet. You can build the ISO yourself in a container: [iso/RE
 | `Super` + `Q` / `F` / `T` | Close / fullscreen / float a window |
 | `Super` + `H` `J` `K` `L` | Move between windows |
 | `Super` + `1`–`9` | Switch workspace; with `Shift`, move the window there |
-| `Alt` + `1`–`4` | Magic workspaces, opened over the current one: browser, Obsidian, text editor, files; with `Shift`, move the window there |
+| `Alt` + `1`–`4` | Magic workspaces, opened over the current one: browser, Markdown editor, text editor, files; with `Shift`, move the window there |
 | `Alt` + `S` | The same with a terminal |
 | `Super` + `.` | Emoji |
 | `Super` + `P` | Screenshot of an area to the clipboard; with `Shift`, to a file; with `Ctrl`, copies the text in it |
@@ -142,7 +142,7 @@ cp ~/.config/quickshell/shell-example.json ~/.config/veonar/shell.json
 
 ## Principles
 
-1. **Open source.** Veonar itself is free software and prefers open-source apps. One app in the default set is a deliberate exception: **Obsidian**, because no open-source alternative matches it yet. Replacing it is an open goal. Hardware may need closed parts as well: CPU microcode, firmware and, if you choose it, Nvidia's driver.
+1. **Open source.** Veonar itself is free software, and so is every default app. Only hardware may need closed parts: CPU microcode, firmware and, if you choose it, Nvidia's driver.
 2. **Opinionated by design.** Every choice, from keys to colors to default apps, is intentional. It is not a blank slate, it is a home.
 3. **Composition over reinvention.** Veonar selects and assembles the best existing tools. It only builds what is missing.
 4. **Batteries included.** Install it, log in, start working.

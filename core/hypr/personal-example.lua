@@ -11,7 +11,7 @@ return {
     -- terminal = "foot",
   },
 
-  -- Apps waiting on the magic workspaces (ALT + 1..4). Default: browser, Obsidian,
+  -- Apps waiting on the magic workspaces (ALT + 1..4). Default: browser, Markdown editor,
   -- text editor, files. `false` leaves one empty.
   magic = {
     -- [2] = "uwsm app -- thunderbird",

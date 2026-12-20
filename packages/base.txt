@@ -92,13 +92,12 @@ eog
 snapshot
 
 # --- everyday apps ---
-# obsidian: proprietary — the one documented exception (see README)
 qalculate-gtk
 gnome-text-editor
 cups
 libreoffice-fresh
 gnome-calendar
-obsidian
+apostrophe  # Markdown
 chromium
 firefox
 webapp-manager
