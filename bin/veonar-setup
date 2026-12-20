@@ -19,8 +19,11 @@ set -euo pipefail
 MAIN_KEY=4F98A6FA852946147257CFEED2FA34F00591F225    # as in keys/README.md
 PACMAN_CONF=/etc/pacman.conf
 REPO_CONF=/etc/pacman.d/veonar.conf                  # comes with Veonar
-TESTING_CONF=/etc/pacman.d/veonar-testing.conf       # made by --testing on
-INCLUDE='Include = /etc/pacman.d/veonar*.conf'       # loads both; testing sorts first
+# Made by --testing on. The first repository that has a package wins, and pacman sorts these
+# files by the rules of the user's language: the 0 comes before "veonar.conf" in all of them.
+TESTING_CONF=/etc/pacman.d/veonar-0-testing.conf
+OLD_TESTING_CONF=/etc/pacman.d/veonar-testing.conf   # came second in en_US, so it had no effect
+INCLUDE='Include = /etc/pacman.d/veonar*.conf'       # loads both
 
 if [[ -t 1 ]]; then
     bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
@@ -185,6 +188,20 @@ setup_repository() {
     fi
 }
 
+# Earlier versions gave the file a name that only came first in some languages.
+rename_testing() {
+    [[ -e $OLD_TESTING_CONF ]] || return 0
+    if [[ -e $TESTING_CONF ]]; then
+        warn "veonar-testing is set up twice: remove $OLD_TESTING_CONF"
+        return
+    fi
+    info "pacman may prefer veonar over veonar-testing, because of the name of $OLD_TESTING_CONF"
+    if confirm "Rename it to ${TESTING_CONF##*/}?"; then
+        sudo mv "$OLD_TESTING_CONF" "$TESTING_CONF" || die "could not rename $OLD_TESTING_CONF"
+        ok "veonar-testing comes first now"
+    fi
+}
+
 setup_testing() {
     local in_conf=0
     # A [veonar-testing] written into pacman.conf by hand would be listed twice with ours.
@@ -192,12 +209,12 @@ setup_testing() {
 
     if [[ $testing == off ]]; then
         if (( in_conf )); then warn "[veonar-testing] is in $PACMAN_CONF itself: remove that section by hand"; fi
-        if [[ ! -e $TESTING_CONF ]]; then ok "veonar-testing is off"; return; fi
-        if confirm "Stop using veonar-testing?"; then sudo rm "$TESTING_CONF"; ok "veonar-testing is off now"; fi
+        if [[ ! -e $TESTING_CONF && ! -e $OLD_TESTING_CONF ]]; then ok "veonar-testing is off"; return; fi
+        if confirm "Stop using veonar-testing?"; then sudo rm -f "$TESTING_CONF" "$OLD_TESTING_CONF"; ok "veonar-testing is off now"; fi
         return
     fi
 
-    if (( in_conf )) || [[ -e $TESTING_CONF ]]; then ok "veonar-testing is on"; return; fi
+    if (( in_conf )) || [[ -e $TESTING_CONF || -e $OLD_TESTING_CONF ]]; then ok "veonar-testing is on"; return; fi
     if ! grep -qxF -- "$INCLUDE" "$PACMAN_CONF"; then
         warn "veonar-testing needs Veonar's repository first"
         return
@@ -218,6 +235,7 @@ part_pacman() {
     step "pacman"
     setup_multilib
     setup_repository
+    if [[ $testing != off ]]; then rename_testing; fi
     if [[ -n $testing ]]; then setup_testing; fi
 }
 

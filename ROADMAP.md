@@ -44,6 +44,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
 - [ ] Wallpaper picker in the launcher
 - [ ] Snapshot manager: a window for `veonar-rollback`
+- [ ] Markdown editor: keep Apostrophe, or a lighter one? It brings 259 packages (576 MiB), mostly for `pandoc`
 - [ ] Neovim: go through the whole configuration, and update the pinned plugins regularly
 - [ ] Cheatsheet: tabs for tmux and Neovim
 - [ ] Show the cheatsheet at the first login
