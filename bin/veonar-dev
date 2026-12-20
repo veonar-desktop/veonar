@@ -194,8 +194,10 @@ turn_off() {
         elif ! replacement "$src" "$target"; then
             staying+=("$(short "$target")")
             continue
-        elif [[ -e $SKEL/${target#"$HOME"/} ]]; then
+        elif [[ -d $SKEL/${target#"$HOME"/} ]] || grep -qs 'updated with the system' "$SKEL/${target#"$HOME"/}"; then
             info "$(short "$target"): a small file that loads Veonar's settings"
+        elif [[ -e $SKEL/${target#"$HOME"/} ]]; then
+            info "$(short "$target"): a copy, yours to change"
         else
             info "$(short "$target"): not needed, the packages have it"
         fi

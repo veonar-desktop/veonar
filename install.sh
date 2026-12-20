@@ -13,7 +13,7 @@
 #   --only s1,s2       run only these steps (checks always runs)
 #   -h, --help         show this help
 #
-# Steps: checks, packages, system, links, services, extras
+# Steps: checks, packages, system, home, services, extras
 # Each step is safe to run again.
 
 set -euo pipefail
@@ -22,7 +22,7 @@ VEONAR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export VEONAR_DIR
 
 DRY_RUN=0 ASSUME_YES=0 WITH_GROUPS='' ONLY_STEPS='' PERSONAL=0 PERSONAL_FROM=''
-STEPS=(packages system links services extras)
+STEPS=(packages system home services extras)
 
 usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -49,15 +49,26 @@ source "$VEONAR_DIR/install/checks.sh"
 source "$VEONAR_DIR/install/packages.sh"
 # shellcheck source=install/system.sh
 source "$VEONAR_DIR/install/system.sh"
-# shellcheck source=install/links.sh
-source "$VEONAR_DIR/install/links.sh"
 # shellcheck source=install/services.sh
 source "$VEONAR_DIR/install/services.sh"
 # shellcheck source=install/extras.sh
 source "$VEONAR_DIR/install/extras.sh"
 
+# The files in the home folder that load the packages' settings. Links into this folder are
+# made by veonar-dev; those that are there stay.
+step_home() {
+    if (( ! DRY_RUN )) && ! pacman -Q veonar-core veonar-dotfiles >/dev/null 2>&1; then
+        die "Veonar's packages aren't installed (run step 'packages' first)"
+    fi
+    veonar_setup home
+}
+
 # ---- main --------------------------------------------------------------------
 if (( DRY_RUN )); then warn "dry-run: nothing will be changed"; fi
+IFS=, read -r -a only <<< "$ONLY_STEPS"
+for s in "${only[@]}"; do
+    [[ " checks ${STEPS[*]} " == *" $s "* ]] || die "no such step: $s (there are: checks ${STEPS[*]})"
+done
 
 step_checks
 

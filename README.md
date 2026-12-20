@@ -36,7 +36,7 @@ cd ~/veonar
 ./install.sh
 ```
 
-Then reboot. Keep the folder: your configuration files are links into it.
+Then reboot. From then on, Veonar's settings are updated together with the system. Keep the folder if you want to run the installer again later.
 
 The installer can be run again at any time. Config files it replaces are kept with the ending `.veonar-bak`. It asks about the optional groups, or you can name them:
 
@@ -129,13 +129,13 @@ cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
 | [`core/`](core) | Hyprland, the shell, the login screen and the session |
 | [`dotfiles/`](dotfiles) | zsh, kitty, tmux, Neovim, VS Code, nerdctl |
 | [`theme/`](theme) | GTK, Qt, cursor, GRUB theme, logo and wallpaper |
-| [`skel/`](skel) | Starter files for new users, for the coming packages |
+| [`skel/`](skel) | Starter files for new users, which load Veonar's settings |
 | [`conf/`](conf/README.md), [`nvidia/`](nvidia) | System files for `/etc` |
 | [`packages/`](packages) | Package lists: `base`, `terminal` and the optional groups |
 | [`bin/`](bin) | Veonar's commands, such as `veonar-upgrade` and `veonar-rollback` |
 | [`install.sh`](install.sh), [`install/`](install) | The installer |
 | [`iso/`](iso/README.md) | Builds the live ISO |
-| [`pkgs/`](pkgs) | Build files for the coming packages |
+| [`pkgs/`](pkgs) | Build files for Veonar's packages |
 | [`keys/`](keys/README.md) | The public key Veonar's packages are signed with |
 | [`docs/`](docs) | Firefox, snapshots and rollback, your own additions, [working on Veonar](docs/development.md), testing in a virtual machine |
 | [`licenses/`](licenses/README.md) | What comes from other projects, and its licenses |
@@ -160,13 +160,13 @@ cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
 
 Everything in this section is planned, not finished.
 
-Today, updating Veonar means updating this folder and running `./install.sh` again. The goal is to install and update it like any other Arch software:
+Veonar's settings already come as packages from its own repository and are updated by `pacman`. Installing still needs this folder and `./install.sh`. The goal is to install Veonar like any other Arch software:
 
 ```bash
 pacman -S veonar
 ```
 
-For that, Veonar becomes a set of packages in its own repository, with no AUR helper needed:
+These are the packages. All but `veonar` exist already, and none needs an AUR helper:
 
 | Package | Contents |
 |---|---|
@@ -178,7 +178,7 @@ For that, Veonar becomes a set of packages in its own repository, with no AUR he
 | `veonar-conf` | System files in `/etc` |
 | `veonar-nvidia` | Nvidia driver and settings |
 
-The defaults then live in `/usr/share/veonar/`, and your own settings stay in `~/.config`. The live ISO will be built from the same packages, with a one-step installer in the terminal. Packages and ISOs will be built and signed automatically, with downloads and documentation on veonar.io.
+The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config`. The live ISO will be built from the same packages, with a one-step installer in the terminal. Packages and ISOs will be built and signed automatically, with downloads and documentation on veonar.io.
 
 ## License
 

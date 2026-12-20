@@ -150,7 +150,8 @@ step_packages() {
     if (( ! ${DRY_RUN:-0} )) && ! grep -qx veonar <<< "$(pacman-conf --repo-list)"; then
         die "Veonar's packages come from its own repository. Run this again and say yes to it"
     fi
-    official+=(veonar-keyring veonar-conf veonar-core)    # veonar-core brings veonar-theme and -artwork
+    # veonar-core brings veonar-theme and veonar-artwork
+    official+=(veonar-keyring veonar-conf veonar-core veonar-dotfiles)
     if [[ " ${SELECTED_GROUPS[*]} " == *' nvidia '* ]] || pacman -Q nvidia-utils >/dev/null 2>&1; then
         official+=(veonar-nvidia)
     fi

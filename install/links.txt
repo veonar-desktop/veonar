@@ -1,4 +1,4 @@
-# User configuration links: <path in repo>  <target in $HOME>
+# What veonar-dev links into the home folder: <path in repo>  <target in $HOME>
 # The target becomes a symlink to the repo path. '~' means $HOME.
 
 core/quickshell                 ~/.config/quickshell

@@ -1,6 +1,6 @@
 # Working on Veonar
 
-`veonar-dev` links your settings to this repository, so a change in `core/`, `dotfiles/` or `theme/` shows up as soon as you save. It's part of the package `veonar-core`. `install.sh` links only `dotfiles/` and `theme/`, until they have a package too.
+`veonar-dev` links your settings to this repository, so a change in `core/`, `dotfiles/` or `theme/` shows up as soon as you save. It's part of the package `veonar-core`.
 
 ```bash
 veonar-dev on                  # gets the repository into ~/veonar if it isn't there
