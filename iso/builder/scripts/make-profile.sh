@@ -61,6 +61,21 @@ while IFS= read -r -d '' f; do
     install -D -m 644 "$f" "$root/etc/$rel"
 done < <(find "$repo/conf" -type f -print0)
 
+# What bin/veonar-setup changes on an installed system: the firewall, and GNOME Keyring at login.
+mkdir -p "$root/etc/ufw" "$root/etc/pam.d"
+printf 'ENABLED=yes\nLOGLEVEL=low\n' > "$root/etc/ufw/ufw.conf"
+cat > "$root/etc/pam.d/greetd" <<'EOF'
+#%PAM-1.0
+
+auth       required     pam_securetty.so
+auth       requisite    pam_nologin.so
+auth       include      system-local-login
+auth       optional     pam_gnome_keyring.so
+account    include      system-local-login
+session    include      system-local-login
+session    optional     pam_gnome_keyring.so auto_start
+EOF
+
 mkdir -p "$root/etc/veonar"
 echo "This is the Veonar live system (veonar-install checks for this file)." > "$root/etc/veonar/live"
 echo veonar > "$root/etc/hostname"
