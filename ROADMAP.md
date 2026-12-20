@@ -53,8 +53,9 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] Wallpaper picker in the launcher
 - [ ] Snapshot manager: a window for `veonar-rollback`
 - [ ] Markdown editor: keep Apostrophe, or a lighter one? It brings 259 packages (576 MiB), mostly for `pandoc`
-- [ ] Neovim: go through the whole configuration, and update the pinned plugins regularly
-- [ ] Cheatsheet: tabs for tmux and Neovim
+- [x] Neovim: go through the whole configuration
+- [ ] Neovim: update the pinned plugins regularly
+- [x] Cheatsheet: tabs for tmux and Neovim
 - [ ] Show the cheatsheet at the first login
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
 - [ ] README: rewrite it. Much of it is out of date since Veonar comes as packages

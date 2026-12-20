@@ -11,14 +11,11 @@ vim.lsp.enable({
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(ev)
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
-    if not client then return end
-    client.server_capabilities.semanticTokensProvider = nil
+    if client then client.server_capabilities.semanticTokensProvider = nil end
+  end,
+})
 
-    vim.api.nvim_create_autocmd("CursorHold", {
-      buffer = ev.buf,
-      callback = function()
-        vim.diagnostic.open_float(nil, { focus = false })
-      end
-    })
-  end
+-- Show the error when the cursor rests on it
+vim.api.nvim_create_autocmd("CursorHold", {
+  callback = function() vim.diagnostic.open_float(nil, { focus = false }) end,
 })

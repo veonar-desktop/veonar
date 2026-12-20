@@ -6,9 +6,11 @@ import Quickshell.Io
 import "../"
 
 // Shortcut cheatsheet (SUPER+/), toggled via `qs ipc call cheatsheet toggle`.
-// Nothing is listed here by hand: it reads the keybinds Hyprland is using right now, so it
-// is never outdated and includes the user's own. Names and groups come from each bind's
-// description, "group › text", which core/hypr/lib.lua fills from `group` and `desc`.
+// Nothing is listed here by hand, so it is never outdated and includes the user's own:
+//  - Desktop: the keybinds Hyprland is using right now. Names and groups come from each bind's
+//    description, "group › text", which core/hypr/lib.lua fills from `group` and `desc`.
+//  - tmux: what its configuration sets. The same "group › text" is the note (bind -N).
+//  - Neovim: nvim-shortcuts.lua loads the configuration and prints them.
 PanelWindow {
     id: root
     screen: Quickshell.screens[0]
@@ -23,9 +25,17 @@ PanelWindow {
     WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusiveZone: -1
 
-    property var rows: []        // [{ group, desc, mods: [..], keys: [..] }]
+    readonly property var allTabs: [
+        { id: "desktop", name: "Desktop" }, { id: "tmux", name: "tmux" }, { id: "nvim", name: "Neovim" }
+    ]
+    readonly property var tabs: allTabs.filter(t => !missing[t.id])
+    property string tab: "desktop"
+    property var sheets: ({})    // tab -> [{ group, desc, mods: [..], keys: [..] }]
+    property var errors: ({})    // tab -> text
+    property var missing: ({})   // tab -> true: the program isn't installed
     property string query: ""
-    property string error: ""
+    readonly property var rows: sheets[tab] ?? []
+    readonly property string error: errors[tab] ?? ""
 
     readonly property int columnCount: width >= 1100 ? 3 : 2
     readonly property var columns: layoutColumns(filtered(rows, query), columnCount)
@@ -41,10 +51,32 @@ PanelWindow {
     function open() {
         searchInput.text = ""
         flick.contentY = 0
+        tab = "desktop"
         bindsProc.running = true
+        tmuxProc.running = true
+        nvimProc.running = true
         visible = true
     }
     function close() { visible = false }
+
+    function set(property, id, value) { root[property] = Object.assign({}, root[property], { [id]: value }) }
+
+    // `read` turns the output into rows, or throws a text to show
+    function load(id, read) {
+        try {
+            set("sheets", id, read())
+            set("errors", id, "")
+        } catch (e) {
+            set("errors", id, typeof e === "string" ? e : "Could not read the shortcuts")
+            if (typeof e !== "string") console.warn("cheatsheet:", id, e)
+        }
+    }
+
+    function switchTab(step) {
+        const i = tabs.findIndex(t => t.id === tab)
+        tab = tabs[(i + step + tabs.length) % tabs.length].id
+    }
+    onTabChanged: flick.contentY = 0
 
     onVisibleChanged: if (visible) searchInput.forceActiveFocus()
 
@@ -52,15 +84,44 @@ PanelWindow {
         id: bindsProc
         command: ["hyprctl", "binds", "-j"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.rows = root.toRows(JSON.parse(text))
-                    root.error = ""
-                } catch (e) {
-                    root.error = "Could not read the keybinds from Hyprland"
-                    console.warn("cheatsheet:", e)
-                }
+            onStreamFinished: root.load("desktop", () => root.toRows(JSON.parse(text)))
+        }
+    }
+
+    // Exit code 3: not installed. tmux reads its configuration in a server of its own, which
+    // ends right away, and once more without one: what is in both is tmux's default.
+    Process {
+        id: tmuxProc
+        command: ["sh", "-c", `
+            command -v tmux >/dev/null || exit 3
+            unset TMUX
+            list() {
+                name=$1; shift
+                timeout 5 tmux -u -L "veonar-cheatsheet-$name" "$@" start-server \\; show -gv prefix \\; \\
+                    list-keys -F "$(printf '#{key_table}\\t#{key_string}\\t#{key_note}\\t#{key_command}')" \\; \\
+                    kill-server 2>/dev/null
             }
+            list defaults -f /dev/null
+            echo ----
+            list yours`]
+        stdout: StdioCollector {
+            onStreamFinished: if (text) root.load("tmux", () => root.tmuxRows(text))
+        }
+        onExited: (code) => root.set("missing", "tmux", code === 3)
+    }
+
+    Process {
+        id: nvimProc
+        command: ["sh", "-c", `
+            command -v nvim >/dev/null || exit 3
+            exec timeout 10 nvim --headless -i NONE --cmd "luafile $1" 2>/dev/null </dev/null`,
+            "sh", Quickshell.shellPath("nvim-shortcuts.lua")]
+        stdout: StdioCollector {
+            onStreamFinished: if (text) root.load("nvim", () => root.nvimRows(text))
+        }
+        onExited: (code) => {
+            root.set("missing", "nvim", code === 3)
+            if (code !== 0 && code !== 3) root.load("nvim", () => { throw "Could not read the shortcuts from Neovim" })
         }
     }
 
@@ -122,6 +183,80 @@ PanelWindow {
             byId.get(id).keys.push(keyName(b))
         }
         return [...byId.values()].map(r => Object.assign(r, { keys: joinNumbers(r.keys) }))
+    }
+
+    // ---- tmux and Neovim -> rows -----------------------------------------------
+    // "C-Space", "M-h", "<C-w>" -> ["Ctrl", "Space"], ["Alt", "H"], ["Ctrl", "W"]
+    readonly property var specialKeys: ({
+        "CR": "Enter", "BTab": "Shift Tab", "BSpace": "Backspace", "BS": "Backspace", "Bslash": "\\",
+        "lt": "<", "Bar": "|", "DC": "Delete", "Del": "Delete", "IC": "Insert",
+        "PPage": "Page ↑", "PageUp": "Page ↑", "NPage": "Page ↓", "PageDown": "Page ↓",
+        "Left": "←", "Right": "→", "Up": "↑", "Down": "↓"
+    })
+    function keyCaps(key) {
+        const caps = []
+        const names = { C: "Ctrl", M: "Alt", A: "Alt", S: "Shift", D: "Super" }
+        while (/^[CMASD]-./.test(key)) {
+            caps.push(names[key[0]])
+            key = key.slice(2)
+        }
+        if (specialKeys[key]) return caps.concat(specialKeys[key].split(" "))
+        // Letters look like those on the keyboard, so a capital one needs Shift
+        if (/^[A-Z]$/.test(key) && !caps.includes("Ctrl") && !caps.includes("Shift")) caps.push("Shift")
+        return caps.concat(key.length === 1 ? key.toUpperCase() : key)
+    }
+
+    // list: [{ group, desc, caps }]. Same text and same keys before the last one: one line.
+    function mergeRows(list) {
+        const byId = new Map()
+        for (const r of list) {
+            const mods = r.caps.slice(0, -1)
+            const last = r.caps[r.caps.length - 1]
+            const id = [r.group, r.desc || last, ...mods].join("\n")
+            if (!byId.has(id)) byId.set(id, { group: r.group, desc: r.desc || "No description", mods: mods, keys: [] })
+            const keys = byId.get(id).keys
+            if (!keys.includes(last)) keys.push(last)
+        }
+        return [...byId.values()].map(r => Object.assign(r, { keys: joinNumbers(r.keys) }))
+    }
+
+    function tmuxRows(text) {
+        const parts = text.split("\n----\n")
+        if (parts.length < 2 || !parts[1].trim()) throw "Could not read the shortcuts from tmux"
+        const defaults = new Set(parts[0].split("\n"))
+        const lines = parts[1].split("\n").filter(l => l.length > 0)
+        const prefix = keyCaps(lines.shift()).join(" + ")
+        const order = ["Panes", "Windows", "Sessions", "Copying", "Other"]
+        const rank = g => order.includes(g) ? order.indexOf(g) : order.length
+        const list = []
+        for (const line of lines) {
+            if (defaults.has(line)) continue
+            const [table, key, note] = line.split("\t")
+            const at = note.indexOf(" › ")
+            const desc = at < 0 ? note : note.slice(at + 3)
+            const caps = keyCaps(key)
+            list.push({
+                group: at < 0 ? "Your own" : note.slice(0, at),
+                desc: table.startsWith("copy-mode") ? (desc || "No description") + " (in copy mode)" : desc,
+                caps: table === "prefix" ? [prefix, ...caps] : caps
+            })
+        }
+        // By group, and inside one in tmux's order: sort() here doesn't keep it on its own
+        list.forEach((r, i) => r.at = i)
+        return mergeRows(list.sort((a, b) => rank(a.group) - rank(b.group) || a.at - b.at))
+    }
+
+    function nvimRows(text) {
+        const data = JSON.parse(text.trim().split("\n").pop())
+        if (data.missing) throw "Start Neovim once: it has to install the plugin " + data.missing + " first"
+        const where = { x: " (selected text)", i: " (while typing)" }
+        return mergeRows(data.rows.map(r => ({
+            group: r.group,
+            desc: r.desc + (where[r.mode] ?? ""),
+            // "<Space>ff" -> Space, F, F
+            caps: [].concat(...(r.key.match(/<[^<>]+>|./gu) ?? [])
+                .map(k => keyCaps(k.length > 2 ? k.slice(1, -1) : k)))
+        })))
     }
 
     function filtered(all, q) {
@@ -202,7 +337,7 @@ PanelWindow {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Search shortcuts…  (Esc closes)"
+                        text: "Search shortcuts…  (Tab: next tab, Esc closes)"
                         color: Theme.fgDim
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize + 2
@@ -213,6 +348,10 @@ PanelWindow {
                         const page = event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp
                         if (event.key === Qt.Key_Escape) {
                             root.close()
+                        } else if (event.key === Qt.Key_Tab) {
+                            root.switchTab(1)
+                        } else if (event.key === Qt.Key_Backtab) {
+                            root.switchTab(-1)
                         } else if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) {
                             flick.scrollBy(page ? flick.height : 60)
                         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) {
@@ -221,6 +360,45 @@ PanelWindow {
                             return
                         }
                         event.accepted = true
+                    }
+                }
+            }
+
+            // Tabs. While searching, each says how much it has.
+            Row {
+                spacing: 8
+                visible: root.tabs.length > 1
+
+                Repeater {
+                    model: root.tabs
+
+                    Rectangle {
+                        id: tabButton
+                        required property var modelData
+                        readonly property bool current: modelData.id === root.tab
+                        readonly property int found: root.filtered(root.sheets[modelData.id] ?? [], root.query).length
+                        implicitWidth: tabText.implicitWidth + 24
+                        implicitHeight: 28
+                        radius: Theme.pillRadius
+                        color: current ? Theme.green : tabMouse.containsMouse ? Theme.bg3 : Theme.bg2
+
+                        Text {
+                            id: tabText
+                            anchors.centerIn: parent
+                            text: tabButton.modelData.name + (root.query.trim() ? "  " + tabButton.found : "")
+                            color: tabButton.current ? Theme.bg0 : Theme.fg
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize + 1
+                            font.bold: tabButton.current
+                        }
+
+                        MouseArea {
+                            id: tabMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.tab = tabButton.modelData.id
+                        }
                     }
                 }
             }

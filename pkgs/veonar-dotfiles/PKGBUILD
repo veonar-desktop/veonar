@@ -5,7 +5,7 @@
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-dotfiles
-pkgver=3
+pkgver=4
 pkgrel=1
 pkgdesc="zsh, kitty, tmux and Neovim settings of the Veonar desktop"
 arch=('any')
@@ -22,6 +22,7 @@ optdepends=('zsh: the shell'
             'zsh-syntax-highlighting: colors while you type'
             'fzf: search in history and files'
             'fd: faster file search for fzf'
+            'ripgrep: text search in Neovim'
             'zoxide: cd that remembers folders'
             'ranger: file manager in the terminal'
             'kitty: the terminal'
@@ -30,7 +31,7 @@ optdepends=('zsh: the shell'
             'wl-clipboard: copy from tmux'
             'neovim: the editor'
             'git: gets the plugins of Neovim'
-            'tree-sitter-cli: syntax parsers for Neovim'
+            'tree-sitter-cli: colors for more languages in Neovim, with gcc'
             'code: editor, with settings for new users (extensions: veonar-setup code)'
             'nerdctl: containers, with settings for new users'
             'qt5ct: the look for Qt 5 apps'

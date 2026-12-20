@@ -12,6 +12,7 @@ zsh-syntax-highlighting
 # --- tools ---
 fzf
 fd
+ripgrep
 zoxide
 ranger
 bat

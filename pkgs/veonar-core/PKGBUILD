@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=7
+pkgver=8
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -59,7 +59,8 @@ check() {
     cd "$srcdir/veonar"
     local f out
 
-    for f in core/hypr/*.lua core/greeter/*.lua skel/.config/hypr/hyprland.lua; do
+    for f in core/hypr/*.lua core/greeter/*.lua core/quickshell/*.lua \
+             skel/.config/hypr/hyprland.lua; do
         luac -p "$f"
     done
     for f in "${_commands[@]}"; do

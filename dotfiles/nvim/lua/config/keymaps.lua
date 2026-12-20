@@ -1,51 +1,43 @@
-vim.keymap.set("n", "<leader>e", vim.diagnostic.open_float, { desc = "Show diagnostic float" })
+-- Shortcuts. Those of a plugin are in its file. which-key and the cheatsheet show the texts.
+local group, note = require("config.map").group, require("config.map").note
 
--- reset search fix
-vim.keymap.set('n', '<ESC>', '<CMD>nohlsearch<Cr>')
+local map = group("Edit")
+map({ "n", "v" }, "<leader>y", '"+y', "Copy to the clipboard")
+map({ "n", "v" }, "<leader>Y", '"*Y', "Copy the line for middle-click")
+map({ "n", "v" }, "<leader>d", '"_d', "Delete without copying")
+map("x", "<leader>p", '"_dP', "Paste, and keep what was copied")
+map("v", "J", ":m '>+1<CR>gv=gv", "Move lines down")
+map("v", "K", ":m '<-2<CR>gv=gv", "Move lines up")
+map("n", "<leader>o", "o<Esc>", "Add a line below")
+map("n", "<leader>O", "O<Esc>", "Add a line above")
+note("Edit", "gcc", "Turn the line into a comment, or back")
 
--- tab controls
-vim.keymap.set('n', '<leader>tn', '<CMD>tabnext<Cr>')
-vim.keymap.set('n', '<leader>tp', '<CMD>tabprevious<Cr>')
-vim.keymap.set('n', '<leader>nt', '<CMD>tabnew<Cr>')
+map = group("Code")
+map("n", "<leader>e", vim.diagnostic.open_float, "Show the error on this line")
+note("Code", "]d", "Next error")
+note("Code", "[d", "Previous error")
+note("Code", "K", "Explain what is under the cursor")
+note("Code", "grn", "Rename everywhere")
+note("Code", "gra", "Suggested fixes")
+note("Code", "grr", "Where is it used?")
+note("Code", "gO", "List everything in this file")
 
--- re-source
-vim.keymap.set("n", "<leader>ss", function()
-  vim.cmd("source " .. vim.fn.stdpath("config") .. "/init.lua")
-  vim.notify("Config reloaded!")
-end, { desc = "Re-source init.lua" })
+-- With the cursor staying in the middle
+map = group("Move around")
+map("n", "<C-d>", "<C-d>zz", "Half a page down")
+map("n", "<C-u>", "<C-u>zz", "Half a page up")
+map("n", "<Esc>", "<CMD>nohlsearch<CR>", "Clear search highlights")
 
--- split movement
-vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = 'Move to left split' })
-vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Move to bottom split' })
-vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Move to top split' })
-vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Move to right split' })
+map = group("Tabs")
+map("n", "<leader>tn", "<CMD>tabnext<CR>", "Next tab")
+map("n", "<leader>tp", "<CMD>tabprevious<CR>", "Previous tab")
+map("n", "<leader>nt", "<CMD>tabnew<CR>", "New tab")
 
--- plugins
-vim.keymap.set("n", "\\", function()
-  require("plugins.neo-tree").smart_toggle()
-end, { desc = "Toggle/focus Neo-tree" })
-
-vim.keymap.set('n', '<leader>u', require('undotree').toggle, { noremap = true, silent = true })
-
--- move lines
-vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv")
-vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv")
-
--- keep me centered
-vim.keymap.set("n", "<C-d>", "<C-d>zz")
-vim.keymap.set("n", "<C-u>", "<C-u>zz")
-
--- add new lines without entering insert mode
-vim.keymap.set("n", "<leader>o", "o<esc>", { desc = "add a new line under" })
-vim.keymap.set("n", "<leader>O", "O<esc>", { desc = "add a new line above" })
-
--- qol
-vim.keymap.set("x", "<leader>p", "\"_dP", { desc = 'paste without changing the buffer' })
-
-vim.keymap.set("n", "<leader>y", "\"+y", { desc = 'copy to clipboard prefix the buffer' })
-vim.keymap.set("v", "<leader>y", "\"+y", { desc = 'copy the selection to clipboard the buffer' })
-vim.keymap.set("n", "<leader>Y", "\"*Y", { desc = 'copy to primary buffer prefix' })
-vim.keymap.set("v", "<leader>Y", "\"*Y", { desc = 'copy the selection to primary buffer' })
-
-vim.keymap.set("n", "<leader>d", "\"_d", { desc = 'delete without changing the buffer prefix' })
-vim.keymap.set("v", "<leader>d", "\"_d", { desc = 'delete the selection without changing the buffer' })
+map = group("Splits")
+map("n", "<C-h>", "<C-w>h", "Go to the left split")
+map("n", "<C-j>", "<C-w>j", "Go to the split below")
+map("n", "<C-k>", "<C-w>k", "Go to the split above")
+map("n", "<C-l>", "<C-w>l", "Go to the right split")
+note("Splits", "<C-w>v", "Split side by side")
+note("Splits", "<C-w>s", "Split one above the other")
+note("Splits", "<C-w>q", "Close the split")
