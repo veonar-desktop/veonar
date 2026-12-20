@@ -31,7 +31,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] Development tools, VS Code included, move from the optional group `dev` to the default apps, also on the ISO
 - [x] Containers and virtual machines become optional groups
 - [x] `veonar-setup add`, a command that adds an optional group to an installed system
-- [ ] A pipeline check that fails when a packaged file changed without a new version
+- [x] A pipeline check that fails when a packaged file changed without a new version
 - [x] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
 - [ ] Hyprland with its libraries, and Quickshell, only in versions tested with Veonar. The rest always follows Arch
 - [ ] `veonar-upgrade` shows known problems before upgrading

@@ -28,4 +28,4 @@ These always come from the packages:
 
 ## Packages
 
-The packages are in `pkgs/`. A change to a file in a package only reaches anyone with a higher `pkgver` in its `PKGBUILD`.
+The packages are in `pkgs/`. A change to a file in a package only reaches anyone with a higher `pkgver` in its `PKGBUILD`. If you forget it, the pipeline stops and names the package.
