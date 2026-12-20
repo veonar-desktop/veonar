@@ -17,7 +17,8 @@ What's done, what's next and what was decided against. Small steps: each one lea
 
 Installing and updating Veonar with `pacman`, from its own signed repository.
 
-- [ ] Repository online, with the first package signed and published automatically
+- [x] Repository online, with the first package signed and published automatically
+- [ ] `veonar-keyring`: brings the signing key and its updates to users
 - [ ] Decide how to handle files in `/etc` that belong to other packages: two packages can't own the same file
 - [ ] The other packages: `veonar`, `veonar-core`, `veonar-dotfiles`, `veonar-theme`, `veonar-conf`, `veonar-nvidia`
 - [ ] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
