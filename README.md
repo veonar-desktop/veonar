@@ -50,6 +50,7 @@ The installer can be run again at any time. Config files it replaces are kept wi
 | `ai` | AI and local models, needs `nvidia` |
 | `dev` | Development tools |
 | `creative` | Creative apps |
+| `gaming` | Steam, Protontricks, MangoHud and LACT |
 | `mail` | Mail |
 | `tailscale` | Tailscale VPN |
 | `fonts` | All Nerd Fonts, about 8 GB |
@@ -148,7 +149,7 @@ cp ~/.config/quickshell/shell-example.json ~/.config/veonar/shell.json
 5. **Upgradeable.** Veonar is a living system that always follows the latest packages. No reinstalling.
 6. **Try before you commit.** The live ISO shows you the real thing first.
 7. **No bloat.** Every package earns its place.
-8. **Everyday ready.** Browsing, creative work and deep productivity. Gaming is out of scope for now.
+8. **Everyday ready.** Browsing, creative work and deep productivity. Games are an optional group.
 9. **GUI where it matters.** Not everything should require editing a config file.
 10. **Well documented.** Decisions are written down, next to the files they are about.
 11. **Honest about requirements.** Veonar is made for capable, modern hardware and is not a lightweight desktop.

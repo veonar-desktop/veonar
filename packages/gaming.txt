@@ -1,0 +1,14 @@
+# Optional: gaming with Steam
+# One package per line. '#' starts a comment. '# AUR' marks AUR packages.
+
+# --- games ---
+# steam needs the 32-bit Vulkan driver of your graphics card. Nvidia's comes with group
+# nvidia; otherwise pacman asks: lib32-vulkan-radeon for AMD,
+# lib32-vulkan-intel for Intel.
+steam
+protontricks
+
+# --- tools ---
+mangohud
+# its service is off: sudo systemctl enable --now lactd
+lact

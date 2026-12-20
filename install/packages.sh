@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install/packages.sh — install Veonar's packages from packages/*.txt
 
-OPTIONAL_GROUPS=(nvidia ai dev creative mail tailscale fonts)
+OPTIONAL_GROUPS=(nvidia ai dev creative gaming mail tailscale fonts)
 
 # Fills SELECTED_GROUPS from --with, or by asking.
 select_groups() {
