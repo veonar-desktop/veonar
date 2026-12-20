@@ -25,8 +25,12 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] `veonar-theme`, and the installer uses our packages for theme, cursor and wallpaper
 - [x] `veonar-conf` and `veonar-nvidia`: the settings in `/etc`, and `veonar-setup`
 - [x] `veonar-core`, with `veonar-dev`: get this repository and work on Veonar with live links, and go back to the packages
-- [ ] `veonar-dotfiles`, with `veonar-personal`: add your own folder or git repository to an installed system
-- [ ] `veonar`, which brings all of them
+- [x] `veonar-dotfiles`, with `veonar-personal`: add your own folder or git repository to an installed system
+- [ ] `veonar`, which brings all of them and what the desktop can't do without. Default apps come with the installation, but can be removed
+- [ ] Development tools, VS Code included, move from the optional group `dev` to the default apps, also on the ISO
+- [ ] Containers and virtual machines become optional groups
+- [ ] A command that adds an optional group to an installed system
+- [ ] A pipeline check that fails when a packaged file changed without a new version
 - [x] New versions go to `veonar-testing` first, and from there to `veonar` as the same files
 - [ ] Hyprland with its libraries, and Quickshell, only in versions tested with Veonar. The rest always follows Arch
 - [ ] `veonar-upgrade` shows known problems before upgrading
@@ -34,13 +38,15 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 ## Then: installer and ISO
 
 - [ ] One-step installer in the terminal, built on `archinstall`: no second step after the first start
-- [ ] You choose the default apps and optional groups
+- [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
 - [ ] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
 - [ ] ISO built automatically every month, with checksum and signature
 - [ ] A smaller ISO
 
 ## The desktop
 
+- [ ] Settings window for the shell: default apps such as the terminal, shortcuts, wallpaper, login screen and more. It writes to `~/.config/veonar/`, so updates and your own files keep working
+- [ ] Use the chosen terminal everywhere; some shortcuts and the update button still start kitty directly
 - [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
 - [ ] Wallpaper picker in the launcher
 - [ ] Snapshot manager: a window for `veonar-rollback`
