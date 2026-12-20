@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=5
+pkgver=6
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -67,6 +67,7 @@ check() {
             *)        bash -n "bin/$f" ;;
         esac
     done
+    bash -n core/pacman/veonar-hyprland-reload
     sh -n core/uwsm/env
     sh -n core/uwsm/env-hyprland
 
@@ -91,6 +92,10 @@ package() {
         install -Dm644 -t "$share/hypr" "core/hypr/$f.lua"
     done
     install -Dm644 -t "$pkgdir/etc/skel/.config/hypr" skel/.config/hypr/hyprland.lua
+
+    # An update replaces these files while Hyprland runs: reload it afterwards
+    install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" core/pacman/veonar-hyprland-reload.hook
+    install -Dm755 -t "$pkgdir/usr/share/libalpm/scripts" core/pacman/veonar-hyprland-reload
 
     # The shell. "qs" looks in /etc/xdg when there is none in the home folder.
     while IFS= read -r -d '' f; do

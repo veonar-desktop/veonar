@@ -1,0 +1,12 @@
+# Hyprland reloads as soon as one of its settings files changes, so in the middle of an update,
+# when others may be missing. Reload once more when all of them are there.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/share/veonar/hypr/*
+
+[Action]
+Description = Reloading Hyprland's settings...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/veonar-hyprland-reload

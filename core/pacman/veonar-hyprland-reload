@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Reloads the settings of every running Hyprland, as the user it belongs to. Run by pacman.
+shopt -s nullglob
+
+for socket in /run/user/*/hypr/*/.socket.sock; do
+    instance=${socket%/.socket.sock}
+    runtime=${instance%/hypr/*}
+    user=$(id -nu "${runtime##*/}" 2>/dev/null) || continue
+    # A socket can be left over from an earlier session: then there is no answer, and that's fine
+    timeout 5 runuser -u "$user" -- env XDG_RUNTIME_DIR="$runtime" \
+        hyprctl --instance "${instance##*/}" reload >/dev/null 2>&1
+done
+exit 0
