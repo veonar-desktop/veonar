@@ -5,6 +5,7 @@
 firefox
 chromium
 webapp-manager
+element-desktop  # chat with Matrix
 networkmanager-openvpn
 
 # --- files and system ---

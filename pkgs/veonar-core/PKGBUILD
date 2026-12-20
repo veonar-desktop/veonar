@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=6
+pkgver=7
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -45,7 +45,8 @@ optdepends=('kitty: default terminal, and the window for upgrades'
             'veonar-conf: system settings, and veonar-setup'
             'veonar-nvidia: Nvidia graphics cards')
 # Settings: pacman keeps your own changes
-backup=('etc/skel/.config/hypr/hyprland.lua'
+backup=('etc/skel/.config/electron-flags.conf'
+        'etc/skel/.config/hypr/hyprland.lua'
         'etc/veonar/greetd.toml')
 source=("veonar::git+file://$startdir/../..")
 sha256sums=('SKIP')    # git checks its own content
@@ -92,6 +93,8 @@ package() {
         install -Dm644 -t "$share/hypr" "core/hypr/$f.lua"
     done
     install -Dm644 -t "$pkgdir/etc/skel/.config/hypr" skel/.config/hypr/hyprland.lua
+    # Electron apps find the keyring with this
+    install -Dm644 -t "$pkgdir/etc/skel/.config" skel/.config/electron-flags.conf
 
     # An update replaces these files while Hyprland runs: reload it afterwards
     install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" core/pacman/veonar-hyprland-reload.hook
