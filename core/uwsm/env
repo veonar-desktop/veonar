@@ -7,3 +7,9 @@ if [ -e /proc/driver/nvidia/version ]; then
     export NVD_BACKEND=direct
 fi
 # Never set GTK_THEME here: it makes libadwaita (GNOME) apps drop their own styling.
+# Launcher entries of ours that replace another package's, like Firefox's. This file can be read
+# twice: from /usr/share/uwsm and from ~/.config/uwsm.
+case ":${XDG_DATA_DIRS:=/usr/local/share:/usr/share}:" in
+    *:/usr/share/veonar/xdg:*) ;;
+    *) export XDG_DATA_DIRS="/usr/share/veonar/xdg:$XDG_DATA_DIRS" ;;
+esac

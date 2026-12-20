@@ -1,0 +1,119 @@
+# Maintainer: flouda
+#
+# The Veonar desktop itself: Hyprland's settings, the shell, the login screen, the session and
+# Veonar's commands. Build it in this folder: makepkg.
+# It packages what is committed in this repository, not unsaved or uncommitted changes.
+#
+# Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
+
+pkgname=veonar-core
+pkgver=1
+pkgrel=1
+pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
+arch=('any')
+url="https://veonar.io"
+license=('GPL-3.0-or-later')
+depends=(
+    # session and login screen
+    'bash' 'greetd' 'greetd-tuigreet' 'hyprland' 'polkit-gnome' 'quickshell' 'util-linux' 'uwsm'
+    'xdg-desktop-portal-gtk' 'xdg-desktop-portal-hyprland'
+    # look: core/hypr/config.lua and core/uwsm/env name these
+    'papirus-icon-theme' 'qt5ct' 'qt6ct' 'ttf-nerd-fonts-symbols' 'veonar-artwork' 'veonar-theme'
+    # bar, launcher and keybinds
+    'brightnessctl' 'cliphist' 'ddcutil' 'hyprpicker' 'hyprshot' 'libnotify' 'pacman-contrib'
+    'playerctl' 'procps-ng' 'tesseract' 'tesseract-data-eng' 'upower' 'wireplumber'
+    'wl-clipboard' 'wtype'
+    # veonar-firefox
+    'python')
+makedepends=('git')
+checkdepends=('greetd' 'lua' 'python')
+# The default apps can be removed or replaced: ~/.config/veonar/hypr.lua
+optdepends=('kitty: default terminal, and the window for upgrades'
+            'tmux: the terminal on ALT + S'
+            'nemo: default file manager'
+            'firefox: default browser, with profiles'
+            'apostrophe: default Markdown editor'
+            'gnome-text-editor: default text editor'
+            'pavucontrol: opens from the volume in the bar'
+            'power-profiles-daemon: power profiles in the bar'
+            'nerdctl: counts running containers in the bar'
+            'flatpak: upgraded together with the system'
+            'gnome-keyring: keeps the passwords of your apps'
+            'snapper: snapshots, for veonar-rollback'
+            'veonar-conf: system settings, and veonar-setup'
+            'veonar-nvidia: Nvidia graphics cards')
+# Settings: pacman keeps your own changes
+backup=('etc/skel/.config/hypr/hyprland.lua'
+        'etc/veonar/greetd.toml')
+source=("veonar::git+file://$startdir/../..")
+sha256sums=('SKIP')    # git checks its own content
+
+_commands=(veonar-brightness veonar-firefox veonar-greeter veonar-rollback veonar-updates
+           veonar-upgrade veonar-vram)
+
+# A mistake in these files could leave someone without a desktop or a login screen.
+check() {
+    cd "$srcdir/veonar"
+    local f out
+
+    for f in core/hypr/*.lua core/greeter/*.lua skel/.config/hypr/hyprland.lua; do
+        luac -p "$f"
+    done
+    for f in "${_commands[@]}"; do
+        case $(head -n 1 "bin/$f") in
+            *python*) python -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "bin/$f" ;;
+            *)        bash -n "bin/$f" ;;
+        esac
+    done
+    sh -n core/uwsm/env
+    sh -n core/uwsm/env-hyprland
+
+    # greetd has a parser of its own, so let it read the file. Without a screen, and with a
+    # socket it can't create, it stops right after that.
+    sed 's/^vt = .*/vt = "none"/' conf/veonar/greetd.toml > "$srcdir/greetd-check.toml"
+    out=$(timeout 5 greetd --config "$srcdir/greetd-check.toml" --socket-path "$srcdir/none/sock" \
+        < /dev/null 2>&1 || true)
+    if [[ $out != *"config: Config {"* ]]; then
+        echo "greetd rejects conf/veonar/greetd.toml: $out" >&2
+        return 1
+    fi
+}
+
+package() {
+    cd "$srcdir/veonar"
+    local share="$pkgdir/usr/share/veonar" f
+
+    # Hyprland. It has no settings for the whole system, so every user has a small file that
+    # loads these. New users get it from /etc/skel.
+    for f in config lib actions keyboard personal-example; do
+        install -Dm644 -t "$share/hypr" "core/hypr/$f.lua"
+    done
+    install -Dm644 -t "$pkgdir/etc/skel/.config/hypr" skel/.config/hypr/hyprland.lua
+
+    # The shell. "qs" looks in /etc/xdg when there is none in the home folder.
+    while IFS= read -r -d '' f; do
+        install -Dm644 "core/quickshell/$f" "$share/quickshell/$f"
+    done < <(find core/quickshell -type f -printf '%P\0')
+    install -d "$pkgdir/etc/xdg"
+    ln -s /usr/share/veonar/quickshell "$pkgdir/etc/xdg/quickshell"
+
+    # Environment of the session
+    install -Dm644 core/uwsm/env "$pkgdir/usr/share/uwsm/env.d/50-veonar"
+    install -Dm644 core/uwsm/env-hyprland "$pkgdir/usr/share/uwsm/env-hyprland.d/50-veonar"
+
+    # Login screen. Some of these are links to files of the desktop; install copies the files.
+    for f in shell.qml LoginView.qml Theme.qml hyprland.lua keyboard.lua veonar.png; do
+        install -Dm644 -t "$share/greeter" "core/greeter/$f"
+    done
+    install -Dm644 -t "$pkgdir/etc/veonar" conf/veonar/greetd.toml
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system/greetd.service.d" \
+        conf/systemd/system/greetd.service.d/veonar.conf
+
+    # Firefox: the default profile, Veonar's look, and the launcher entry
+    install -Dm644 -t "$share/firefox" core/firefox/*.{json,css}
+    install -Dm644 -t "$share/xdg/applications" core/firefox/firefox.desktop
+
+    for f in "${_commands[@]}"; do
+        install -Dm755 -t "$pkgdir/usr/bin" "bin/$f"
+    done
+}

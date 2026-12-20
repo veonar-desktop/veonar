@@ -1,5 +1,6 @@
-# Veonar's "Firefox": opens the default profile (docs/firefox.md). Installed in
-# /usr/local/share/applications, where it wins over the entry of the firefox package.
+# Veonar's "Firefox": opens the default profile (docs/firefox.md). It wins over the entry of the
+# firefox package from /usr/share/veonar/xdg/applications (core/uwsm/env adds that folder), and
+# from /usr/local/share/applications, where the installer puts it.
 [Desktop Entry]
 Type=Application
 Name=Firefox
@@ -8,6 +9,7 @@ Comment=Fast and private browser
 Keywords=Internet;WWW;Browser;Web;Explorer;
 Icon=firefox
 Exec=veonar-firefox open %u
+TryExec=firefox
 StartupWMClass=firefox
 StartupNotify=true
 Categories=Network;WebBrowser;

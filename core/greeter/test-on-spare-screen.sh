@@ -60,7 +60,7 @@ chmod 755 "$tmp/session"
 
 # The real config, pointed at the copies above.
 sed -e "s|^vt = .*|vt = $vt|" \
-    -e "s|/usr/local/bin/veonar-greeter|env VEONAR_GREETER_DIR=$tmp/greeter VEONAR_GREETER_SESSION=$tmp/session $tmp/veonar-greeter|" \
+    -e "s|'veonar-greeter |'env VEONAR_GREETER_DIR=$tmp/greeter VEONAR_GREETER_SESSION=$tmp/session $tmp/veonar-greeter |" \
     -e "s|uwsm start hyprland.desktop|$tmp/session|" \
     "$repo/conf/veonar/greetd.toml" > "$tmp/config.toml"
 grep -q "$tmp/veonar-greeter" "$tmp/config.toml" || die "conf/veonar/greetd.toml doesn't start veonar-greeter"

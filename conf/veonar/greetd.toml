@@ -3,12 +3,12 @@
 [terminal]
 vt = 1
 
-# greetd has its own small parser, not full TOML (no """ strings). The installer checks this
-# file with greetd before installing it.
+# greetd has its own small parser, not full TOML (no """ strings). The installer and
+# the package veonar-core let greetd read this file before anyone gets it.
 
 # Veonar's login screen (core/greeter). It falls back to tuigreet by itself; the part after
 # || is for when veonar-greeter is missing. Always use tuigreet instead:
 #   sudo sed -i 's/veonar-greeter ||/veonar-greeter --tuigreet ||/' /etc/veonar/greetd.toml
 [default_session]
-command = "sh -c '/usr/local/bin/veonar-greeter || exec tuigreet --cmd \"uwsm start hyprland.desktop\"'"
+command = "sh -c 'veonar-greeter || exec tuigreet --cmd \"uwsm start hyprland.desktop\"'"
 user = "greeter"

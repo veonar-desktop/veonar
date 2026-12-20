@@ -1,7 +1,5 @@
--- Example for your own Hyprland settings. Copy it, then change the copy:
---
---   mkdir -p ~/.config/veonar && cp ~/.config/hypr/personal-example.lua ~/.config/veonar/hypr.lua
---   hyprctl reload        (only the first time; later changes apply when you save)
+-- Example for your own Hyprland settings. Copy this file to ~/.config/veonar/hypr.lua, then
+-- change the copy. Run `hyprctl reload` once; later changes apply when you save.
 --
 -- Veonar's defaults (config.lua) stay untouched, so updates never clash with your changes.
 -- Every part is optional. If the file has an error, Hyprland shows it and the defaults stay.
