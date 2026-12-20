@@ -15,16 +15,18 @@ ensure_snapper_config() {
 
 install_grub_theme() {
     local archive=$VEONAR_DIR/theme/grub/poly-dark/poly-dark.tar.gz
-    local target=/boot/grub/themes/poly-dark tmp
+    local target=/boot/grub/themes/poly-dark tmp as_root=sudo
+    # Often only root can read /boot. A dry-run never asks for sudo, so it may not know.
+    [[ ${DRY_RUN:-0} -eq 1 ]] && as_root=''
     tmp=$(mktemp -d)
     tar -xzf "$archive" --strip-components=1 -C "$tmp"
-    if [[ -d $target ]] && diff -rq "$tmp" "$target" >/dev/null 2>&1; then
+    if $as_root test -d "$target" && $as_root diff -rq "$tmp" "$target" >/dev/null 2>&1; then
         ok "GRUB theme poly-dark is up to date"
     else
         run sudo mkdir -p "$target"
         run sudo cp -r "$tmp/." "$target/"
         CHANGED_FILES+=("$target")
-        info "GRUB theme poly-dark: updated"
+        if [[ ${DRY_RUN:-0} -eq 1 ]]; then info "would install the GRUB theme, unless it's there already"; else ok "installed the GRUB theme poly-dark"; fi
     fi
     rm -rf "$tmp"
 }
