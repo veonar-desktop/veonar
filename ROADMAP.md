@@ -40,6 +40,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 
 - [ ] Hyprland with its libraries, and Quickshell, only in versions tested with Veonar. The rest always follows Arch
 - [ ] `veonar-upgrade` shows known problems before upgrading
+- [ ] An automatic test in a virtual machine: install, upgrade, go back to a snapshot, restart. Until then this is tested by hand
 
 ## Later
 
@@ -71,7 +72,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 
 ### Packages
 
-Installing and updating Veonar with `pacman`, from its own signed repository.
+Installing and updating Veonar with `pacman`, from its own signed repository. The pipeline that builds and publishes the packages is kept outside this repository: [what it does](docs/development.md#how-packages-are-built-and-published).
 
 - [x] Repository online, with the first package signed and published automatically
 - [x] `veonar-keyring`: brings the signing key and its updates to users

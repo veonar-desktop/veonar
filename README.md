@@ -8,7 +8,7 @@
 
 **[veonar.io](https://veonar.io)** · [Download the ISO](https://repo.veonar.io/iso/veonar-x86_64.iso) · [Documentation](https://veonar.io/docs/)
 
-Veonar turns an Arch Linux system into a complete desktop: Hyprland for the windows, its own shell built with Quickshell, one Gruvbox look everywhere, and system snapshots you can boot and roll back to. It is not a new distribution. It is a curated, reproducible and upgradeable personality for Arch.
+Veonar turns an Arch Linux system into a complete desktop: Hyprland for the windows, its own shell built with Quickshell, one Gruvbox look everywhere, and system snapshots you can boot and roll back to. It is not a new distribution. It is a curated, repeatable and upgradeable personality for Arch.
 
 The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 
@@ -88,7 +88,7 @@ Veonar is a set of packages, updated by `pacman` together with the rest of the s
 | `veonar-nvidia` | Nvidia driver and settings |
 | `veonar-keyring` | The key Veonar's packages are signed with |
 
-None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config/veonar/`. Packages are built and signed automatically, and first go to `veonar-testing` before they reach everyone.
+None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config/veonar/`. Packages are built and signed automatically, and first go to `veonar-testing` before they reach everyone. The pipeline that does this runs on Veonar's own server and isn't part of this repository: [what it does](docs/development.md#how-packages-are-built-and-published).
 
 ## What's in this repository
 
@@ -123,7 +123,7 @@ None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and
 10. **Well documented.** Decisions are written down, next to the files they are about.
 11. **Honest about requirements.** Veonar is made for capable, modern hardware and is not a lightweight desktop.
 
-**Veonar is for you** if you run Arch, like keyboard-driven tiling, and want a finished desktop with defaults you can trust and build on. **It isn't** if you want a minimal system to build up yourself, have low-end or old hardware, or prefer a traditional floating desktop.
+**Veonar is for you** if you run Arch, like keyboard-driven tiling, and want a complete desktop with defaults you can trust and build on. **It isn't** if you want a minimal system to build up yourself, have low-end or old hardware, or prefer a traditional floating desktop.
 
 ## Where it's going
 

@@ -29,3 +29,19 @@ These always come from the packages:
 ## Packages
 
 The packages are in `pkgs/`. A change to a file in a package only reaches anyone with a higher `pkgver` in its `PKGBUILD`. If you forget it, the pipeline stops and names the package.
+
+## How packages are built and published
+
+**The pipeline isn't in this repository.** Its scripts are in a private one, together with the setup of Veonar's server, so you can't see its runs here. What it does:
+
+1. It builds the packages from this repository's `main` branch, on Veonar's own server.
+2. A version that is already published must have the same content again. If not, a file changed without a new version, and it stops.
+3. It looks inside the new packages, and installs them on a fresh Arch system.
+4. It signs them and publishes them to `veonar-testing`. Only the signing step gets the key.
+5. When the maintainer decides so, everything in `veonar-testing` is installed on a fresh system once more, signatures included. Then the same files go to `veonar`, where everyone gets them.
+
+The ISO is built and signed on the same server, and tried in a virtual machine by hand before it's published. The website is built there too.
+
+These checks show that packages build and install. The desktop itself, installing from the ISO and going back to a snapshot are tested by hand, with [the list for the virtual machine](vm-test.md#what-to-check).
+
+Everything that goes into the packages and the ISO is public. So you can build them yourself, without the pipeline: a package with `makepkg` in its folder in `pkgs/`, the ISO as in [iso/README.md](../iso/README.md).
