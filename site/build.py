@@ -31,7 +31,10 @@ def summary():
         elif match := re.match(r"\| \[([^\]]+)\]\(([\w-]+\.md)\) \|", line):
             out.append(f"- [{match[1]}]({match[2]})")
             listed.add(match[2])
-    forgotten = {page.name for page in DOCS.glob("*.md")} - listed
+    pages = {page.name for page in DOCS.glob("*.md")}
+    if gone := listed - pages:    # mdBook would make empty pages for them
+        sys.exit(f"FAILED: on the start page docs/README.md, but not in docs/: {', '.join(sorted(gone))}")
+    forgotten = pages - listed
     if forgotten:
         sys.exit(f"FAILED: not on the start page docs/README.md: {', '.join(sorted(forgotten))}")
     return "\n".join(out) + "\n"
