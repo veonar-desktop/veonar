@@ -10,7 +10,7 @@ What's done, what's next and what was decided against. Small steps: each one lea
 - Bootable snapshots and `veonar-rollback`
 - Own settings in `~/.config/veonar/`, on top of defaults that updates can change
 - Firefox with profiles and a profile manager
-- A live ISO you can build yourself, with `veonar-install`
+- A live ISO to download or build yourself, with `veonar-install`
 - The first package, `veonar-artwork`, builds
 
 ## Next: packages
@@ -47,7 +47,8 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
 - [x] The kernel is part of every snapshot: `/boot` is on btrfs, and GRUB on the EFI partition at `/efi`
 - [ ] More choices for the disk: encryption, a second system next to Veonar, other layouts. The first public version supports only Veonar's own: the whole disk, btrfs, not encrypted
-- [ ] ISO built automatically every month, with checksum and signature
+- [x] ISO built on the server, with checksum and signature, and tested before it's published
+- [ ] A new ISO automatically every month
 - [ ] A smaller ISO
 
 ## The desktop

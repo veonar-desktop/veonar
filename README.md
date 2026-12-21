@@ -12,7 +12,7 @@ Veonar turns an Arch Linux system into a complete desktop: Hyprland for the wind
 
 The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 
-**Status:** version 1 works and runs daily on a desktop (Nvidia) and a laptop (integrated graphics). It comes as signed packages from its own repository, and the live ISO installs it in one step. There is no ISO to download yet, and Veonar hasn't been announced: see [Where it's going](#where-its-going).
+**Status:** version 1 works and runs daily on a desktop (Nvidia) and a laptop (integrated graphics). It comes as signed packages from its own repository, and the live ISO installs it in one step. Veonar hasn't been announced yet: see [Where it's going](#where-its-going).
 
 ## What you get
 
@@ -27,7 +27,7 @@ The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 
 ## Install
 
-**From the live ISO:** it boots straight into Veonar, so you can try it without changing your computer. **Install Veonar** in the launcher then installs it in one step: one menu asks for the disk, which is erased, your account and a few other things. After the restart you log in, and nothing more is asked. There is no download yet, but you can [build the ISO](iso/README.md) in a container.
+**From the live ISO** ([download](https://repo.veonar.io/iso/veonar-x86_64.iso), 3.4 GB, and [how to check it](docs/install.md#1-get-the-iso)): it boots straight into Veonar, so you can try it without changing your computer. **Install Veonar** in the launcher then installs it in one step: one menu asks for the disk, which is erased, your account and a few other things. After the restart you log in, and nothing more is asked. You can also [build the ISO](iso/README.md) yourself.
 
 **On an existing Arch system**, as your normal user:
 
@@ -129,9 +129,8 @@ None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and
 
 Still to come:
 
-- A live ISO to download, built automatically, with checksum and signature
+- A new ISO every month, and a smaller one
 - A settings window, for what now needs a file or a command
-- Downloads on [veonar.io](https://veonar.io)
 
 The full list, with what's done, is in the [roadmap](ROADMAP.md).
 

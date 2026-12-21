@@ -18,7 +18,26 @@ Both install the same packages, and later both are updated in the same way.
 
 ### 1. Get the ISO
 
-There is no download yet. You can build it on a computer with Arch, see [iso/README.md](../iso/README.md). It ends up in `iso/out/`.
+**[Download the newest ISO](https://repo.veonar.io/iso/veonar-x86_64.iso)** (about 3.4 GB). [All files](https://repo.veonar.io/iso/) are there too: the ISO before it, the checksums and the signatures.
+
+Then check it. In the folder with the ISO, this must say `OK`:
+
+```bash
+curl -fsSO https://repo.veonar.io/iso/sha256sums.txt
+sha256sum --ignore-missing -c sha256sums.txt
+```
+
+That shows the download is complete. The signature shows it really comes from Veonar:
+
+```bash
+curl -fsSO https://repo.veonar.io/iso/veonar-x86_64.iso.sig
+curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/keys/veonar.asc | gpg --import
+gpg --verify veonar-x86_64.iso.sig
+```
+
+It must say `Good signature`, and the primary key's fingerprint must be the one in [keys/README.md](../keys/README.md). The warning that the key isn't certified is normal: it only means that you haven't marked it as trusted yourself.
+
+You can also [build the ISO yourself](../iso/README.md).
 
 ### 2. Write it to a USB stick
 
@@ -31,7 +50,7 @@ lsblk -d -o NAME,SIZE,MODEL,TRAN
 Then write the ISO to it, with your file and your stick's name. **Everything on the stick is lost**, and a wrong name erases another disk:
 
 ```bash
-sudo dd if=veonar-2026.12.20-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=veonar-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 ### 3. Try it
@@ -47,6 +66,8 @@ A network cable works by itself. For Wi-Fi, click the network icon in the bar an
 ### 4. Install it
 
 Open the launcher and start **Install Veonar**. One menu asks everything. Only the disk and the account have to be filled in:
+
+![The installer: the entries on the left, the summary of what was chosen on the right](images/installer.webp)
 
 | Entry | |
 |---|---|
