@@ -4,6 +4,8 @@
 
 > A highly opinionated, batteries-included, Hyprland-based, keyboard-driven dynamic tiling desktop environment for Arch Linux.
 
+![Veonar's desktop: Neovim, a terminal and the file manager, tiled below the bar](site/screenshot.webp)
+
 Veonar turns an Arch Linux system into a complete desktop: Hyprland for the windows, its own shell built with Quickshell, one Gruvbox look everywhere, and system snapshots you can boot and roll back to. It is not a new distribution. It is a curated, reproducible and upgradeable personality for Arch.
 
 The name comes from *carve* and *eon*: a timeless, handcrafted environment.
@@ -20,6 +22,8 @@ The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 - **Terminal:** kitty, zsh, tmux and a configured Neovim
 - **Containers and VMs**, if you want them: rootless containerd with `nerdctl`, and libvirt
 - **No AUR:** everything comes from Arch's own repositories
+
+![The Firefox profile manager: the profiles on the left, the settings of the chosen one on the right](docs/images/firefox-profiles.webp)
 
 ## Install
 
@@ -39,18 +43,17 @@ Nvidia's driver, containers, virtual machines, gaming and more are optional grou
 
 ## First steps
 
-| Keys | |
+`Super` + `/` shows every shortcut, and is the only one to remember:
+
+![The list of shortcuts, sorted by apps, windows, workspaces and more](docs/images/cheatsheet.webp)
+
+| To start with | |
 |---|---|
-| `Super` + `/` | **All shortcuts**, searchable. The one to remember |
 | `Super` + `D` | Launcher: apps, clipboard, emoji |
 | `Super` + `Enter` | Terminal |
-| `Super` + `W` / `E` | Browser / files |
-| `Super` + `Q` / `F` / `T` | Close / fullscreen / float a window |
 | `Super` + `H` `J` `K` `L` | Move between windows |
-| `Super` + `1`–`9` | Switch workspace; with `Shift`, move the window there |
-| `Alt` + `1`–`4`, `S` | Magic workspaces, opened over the current one: browser, Markdown editor, text editor, files, terminal |
-| `Super` + `P` | Copy an area of the screen |
-| `Ctrl` + `Alt` + `L` / `Q` / `U` | Lock / logout menu / upgrade the system |
+| `Super` + `1`–`9` | Switch workspace |
+| `Super` + `Q` | Close a window |
 
 **Caps Lock and Escape are swapped**, unless you said no when installing.
 
@@ -72,6 +75,9 @@ hyprctl reload
 
 Veonar is a set of packages, updated by `pacman` together with the rest of the system: `Ctrl` + `Alt` + `U`, or `sudo pacman -Syu`. Every `pacman` run takes a snapshot before and after, so you can go back to an older system from GRUB: [updates and snapshots](docs/updates.md).
 
+<details>
+<summary>The packages</summary>
+
 | Package | Contents |
 |---|---|
 | `veonar` | Pulls in what the desktop can't do without. The apps come as groups, and can be removed |
@@ -84,9 +90,14 @@ Veonar is a set of packages, updated by `pacman` together with the rest of the s
 | `veonar-nvidia` | Nvidia driver and settings |
 | `veonar-keyring` | The key Veonar's packages are signed with |
 
+</details>
+
 None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and your own settings stay in `~/.config/veonar/`. Packages are built and signed automatically, and first go to `veonar-testing` before they reach everyone.
 
 ## What's in this repository
+
+<details>
+<summary>The folders</summary>
 
 | Folder | |
 |---|---|
@@ -104,6 +115,8 @@ None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and
 | [`docs/`](docs/README.md) | [Installing](docs/install.md), [first steps](docs/first-steps.md), [your own settings](docs/make-it-yours.md), [Firefox](docs/firefox.md), [updates and snapshots](docs/updates.md), [when something goes wrong](docs/problems.md) and more |
 | [`site/`](site/README.md) | The website veonar.io |
 | [`licenses/`](licenses/README.md) | What comes from other projects, and its licenses |
+
+</details>
 
 ## Principles
 
