@@ -71,6 +71,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 
 - Setups with several monitors have rough edges
 - tmux: `Alt` + `1` to `4` don't switch windows, because Hyprland uses them for the magic workspaces. `Ctrl` + `Space`, then the number, works. To be solved when the terminal and Hyprland settings are gone through, after the first release
+- Veonar's packages are on one server, `repo.veonar.io`. While it doesn't answer, `pacman -Sy` fails, so Arch can't be upgraded either. Until it's back, put a `#` before the line `Include = /etc/pacman.d/veonar*.conf` in `/etc/pacman.conf`. Accepted for the first release; the idea for later is a copy at another provider, as a second `Server` line
 - Closing the lid turns the built-in screen off, also when it's the only one; untested with an external monitor
 
 ## Decided
