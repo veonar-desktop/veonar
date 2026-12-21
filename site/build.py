@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds veonar.io: the front page (site/index.html) and docs/ as pages, made by mdBook.
+"""Builds veonar.io: the front page (site/index.html), and docs/ and ROADMAP.md as pages,
+made by mdBook.
 
   site/build.py [FOLDER]     default: build/site, replaced if this script made it before
 
@@ -37,15 +38,29 @@ def summary():
     forgotten = pages - listed
     if forgotten:
         sys.exit(f"FAILED: not on the start page docs/README.md: {', '.join(sorted(forgotten))}")
+    out += ["", "# The project", "", "- [Roadmap](roadmap.md)"]
     return "\n".join(out) + "\n"
 
 
 def for_the_website(text):
-    """Links out of docs/ lead to the source code: those files aren't on the website"""
+    """Links out of docs/ lead to the source code: those files aren't on the website, except
+    the roadmap"""
     def link(match):
         target = match[1]
+        if target == "../ROADMAP.md":
+            return "](roadmap.md)"
         return f"]({SOURCE}{target[3:]})" if target.startswith("../") else match[0]
     return LINK.sub(link, text)
+
+
+def roadmap():
+    """ROADMAP.md as if it were in docs/"""
+    def link(match):
+        target = match[1]
+        if urlsplit(target).scheme or target.startswith("#"):
+            return match[0]
+        return f"]({target[5:]})" if target.startswith("docs/") else f"](../{target})"
+    return for_the_website(LINK.sub(link, (REPO / "ROADMAP.md").read_text()))
 
 
 def top_bar(out):
@@ -71,6 +86,7 @@ def build_docs(work, out):
     (work / "docs").mkdir()
     for page in DOCS.glob("*.md"):
         (work / "docs" / page.name).write_text(for_the_website(page.read_text()))
+    (work / "docs/roadmap.md").write_text(roadmap())
     shutil.copytree(DOCS / "images", work / "docs/images")
     (work / "docs/SUMMARY.md").write_text(summary())
     subprocess.run(["mdbook", "build", str(work), "--dest-dir", str(out)], check=True)

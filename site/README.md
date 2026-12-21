@@ -4,7 +4,7 @@
 |---|---|
 | `index.html`, `style.css` | The front page |
 | `screenshot.*` | Its picture (`.webp`, `.png` or `.jpg`). Without one, the page leaves it out |
-| `book/` | Settings and colors of the documentation, which [mdBook](https://rust-lang.github.io/mdBook/) makes from [`docs/`](../docs/README.md) |
+| `book/` | Settings and colors of the documentation, which [mdBook](https://rust-lang.github.io/mdBook/) makes from [`docs/`](../docs/README.md) and [`ROADMAP.md`](../ROADMAP.md) |
 | `build.py` | Builds both, and checks every link |
 
 To look at it on your computer (`sudo pacman -S mdbook` first):
