@@ -27,11 +27,19 @@ The steps are in [Go back to an older system](updates.md#go-back-to-an-older-sys
 
 Snapshots don't include nested subvolumes (systemd's `/var/lib/machines`, `/var/lib/portables`): after a rollback those folders are empty, and systemd recreates what it needs. `--cleanup` deletes them along with the old root.
 
-## The kernel
+## The kernel and GRUB
 
-`/boot` is a normal folder in `@`, so every snapshot contains the kernel, its startup image and GRUB's menu from that time. The kernel and its modules always fit together, both when starting a snapshot and after a rollback. GRUB reads all of it from btrfs. Only GRUB's small start file is on the EFI partition, mounted at `/efi`.
+| | Where | In the snapshots |
+|---|---|---|
+| Kernel and startup image | `/boot`, a normal folder in `@` | yes |
+| GRUB: its start file, modules, menu and theme | `/efi/grub` and `/efi/EFI`, on the EFI partition | no |
+| `/boot/grub` | a link to `/efi/grub` | only the link |
 
-`archinstall` mounts the EFI partition at `/boot` instead, which leaves the kernel out of the snapshots. `veonar-setup` (part `startup`) moves it: it copies the files, changes `/etc/fstab` and installs GRUB again. If a step fails, it puts everything back. The old files stay on the EFI partition, unused.
+So the kernel always fits the system around it, both when starting a snapshot and after a rollback; GRUB reads it from btrfs. GRUB's own parts always fit each other, and its menu with the list of snapshots is there even if the system is broken.
+
+An upgrade of the package `grub` doesn't change the installed GRUB, which keeps working. `veonar-setup startup` offers to renew it. It always writes the menu again at the same time: a menu made by a newer `grub-mkconfig` can be too new for an older GRUB. If you run `grub-mkconfig` yourself after such an upgrade, do that instead.
+
+`archinstall` mounts the EFI partition at `/boot`, which leaves the kernel out of the snapshots. `veonar-setup` (part `startup`) moves it: it copies the kernel files into the system, mounts the partition at `/efi`, changes `/etc/fstab` and writes the menu again. If a step fails, it puts everything back. Don't turn the computer off during these few seconds. The old kernel files stay on the partition, unused.
 
 Snapshots from before that move have no kernel and can't be started. `veonar-rollback` refuses them.
 

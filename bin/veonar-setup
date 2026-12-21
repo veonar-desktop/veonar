@@ -436,45 +436,79 @@ classic_preset() {
     ' "$1"
 }
 
-# grub_efi — put GRUB's start file on the EFI partition mounted at $1, wherever it already is
-grub_efi() {
-    local efi=$1 file id done=0
+# GRUB's menu, also where /boot/grub isn't a link to it yet (move_boot)
+has_grub() { sudo test -f /boot/grub/grub.cfg || sudo test -f /efi/grub/grub.cfg; }
+
+# The installed GRUB stays as it is when its package is upgraded. Its modules tell them apart.
+grub_is_old() {
+    if (( dry_run )); then return 1; fi    # only root may look
+    sudo test -f /boot/grub/x86_64-efi/normal.mod \
+        && ! sudo cmp -s /usr/lib/grub/x86_64-efi/normal.mod /boot/grub/x86_64-efi/normal.mod
+}
+
+# renew_grub — install GRUB again, in each place on the EFI partition where it already is
+renew_grub() {
+    local efi=/boot dir=/boot file id found=0
+    if findmnt -n /efi >/dev/null; then efi=/efi; fi
+    if [[ -L /boot/grub ]]; then dir=$efi; fi
     while IFS= read -r file; do
         id=$(basename "$(dirname "$file")")
         if [[ ${id^^} == BOOT ]]; then
-            sudo grub-install --target=x86_64-efi --efi-directory="$efi" --boot-directory=/boot --removable || return 1
+            sudo grub-install --target=x86_64-efi --efi-directory="$efi" --boot-directory="$dir" --removable || return 1
         else
-            sudo grub-install --target=x86_64-efi --efi-directory="$efi" --boot-directory=/boot --bootloader-id="$id" || return 1
+            sudo grub-install --target=x86_64-efi --efi-directory="$efi" --boot-directory="$dir" --bootloader-id="$id" || return 1
         fi
-        done=1
+        found=1
     done < <(sudo find "$efi/EFI" -mindepth 2 -maxdepth 2 \( -iname grubx64.efi -o -iname bootx64.efi \) \
-        -exec grep -lq GRUB {} \; -print)
-    (( done ))
+        -exec grep -q GRUB {} \; -print)
+    (( found ))
 }
 
-# archinstall mounts the EFI partition at /boot, so the kernel is outside the snapshots: an
-# older one then has no modules for it, and doesn't start. Move /boot into the system, and the
-# EFI partition to /efi. The old files stay on it; a failing step puts everything back.
+# write_menu — GRUB's menu. A newer grub-mkconfig can write what an older GRUB doesn't
+# understand, so GRUB itself is renewed first when it's older than its package.
+write_menu() {
+    if grub_is_old; then renew_grub || return 1; fi
+    sudo grub-mkconfig -o /boot/grub/grub.cfg
+}
+
+# The kernel belongs into the snapshots, so that it always fits the system in them: /boot is a
+# folder of the system. GRUB doesn't: it's on the EFI partition as a whole, in /efi/grub, so
+# its parts always fit each other, and the menu is there even if the system is broken.
+# /boot/grub is a link to it.
+#
+# archinstall mounts the EFI partition at /boot instead. Then move the kernel into the system
+# and the partition to /efi. GRUB's own files aren't touched, only its menu is written again.
+# The old kernel files stay on the partition; a failing step puts everything back.
 move_boot() {
     local new=/boot.veonar-new
-    if ! findmnt -n /boot >/dev/null; then ok "/boot is part of the system, and of its snapshots"; return; fi
+    if ! findmnt -n /boot >/dev/null; then
+        # archinstall with the EFI partition at /efi: only the link is missing
+        if (( ! dry_run )) && sudo test -f /efi/grub/grub.cfg && [[ ! -e /boot/grub && ! -L /boot/grub ]]; then
+            info "GRUB is in /efi/grub, but its tools look in /boot/grub"
+            confirm "Make a link there?" || return 0
+            sudo ln -s ../efi/grub /boot/grub || die "could not make the link /boot/grub"
+        fi
+        ok "the kernel is part of the system, and of its snapshots"
+        return
+    fi
     if [[ $(findmnt -no FSTYPE /) != btrfs ]]; then return; fi
     info "/boot is a partition of its own: snapshots have no kernel, and may not start after an update"
-    if [[ $(findmnt -no FSTYPE /boot) != vfat || ! -d /sys/firmware/efi || $(uname -m) != x86_64 ]] \
-        || findmnt -n /efi >/dev/null || ! command -v grub-install >/dev/null \
-        || [[ $(awk '$1 !~ /^#/ && $2 == "/boot"' /etc/fstab | wc -l) != 1 ]]; then
+    if [[ $(findmnt -no FSTYPE /boot) != vfat || ! -d /sys/firmware/efi ]] || findmnt -n /efi >/dev/null \
+        || { (( ! dry_run )) && ! sudo test -f /boot/grub/grub.cfg; } || [[ $(awk '$1 !~ /^#/ && $2 == "/boot"' /etc/fstab | wc -l) != 1 ]]; then
         warn "it can't be moved by itself here. Veonar supports the EFI partition at /efi, and /boot on btrfs"
         return
     fi
-    confirm "Move it into the system? The EFI partition is then at /efi" || return 0
+    confirm "Move the kernel into the system? The partition is then at /efi" || return 0
 
     sudo rm -rf "$new"
     sudo mkdir -m 755 "$new"
-    # Without the EFI folder: that belongs to the partition
-    if ! sudo find /boot -mindepth 1 -maxdepth 1 ! -iname EFI -exec cp -r --no-preserve=mode,ownership -t "$new" {} +; then
+    # Without what stays on the partition: the firmware's folder and GRUB
+    if ! sudo find /boot -mindepth 1 -maxdepth 1 ! -iname EFI ! -name grub \
+        -exec cp -r --no-preserve=mode,ownership -t "$new" {} + || ! sudo ln -s ../efi/grub "$new/grub"; then
         sudo rm -rf "$new"
         die "/boot could not be copied, nothing changed"
     fi
+    sudo cat /boot/grub/grub.cfg > "$tmp/grub.cfg.old"
     cp /etc/fstab "$tmp/fstab.old"
     awk '$1 !~ /^#/ && $2 == "/boot" { sub(/[[:space:]]\/boot[[:space:]]/, "\t/efi\t") } { print }' /etc/fstab > "$tmp/fstab"
     backup /etc/fstab
@@ -488,11 +522,9 @@ move_boot() {
         die "there are files hidden below the partition at /boot, nothing changed. Look at them first"
     fi
     if sudo mv "$new" /boot && sudo mkdir -p /efi && sudo install -m 644 "$tmp/fstab" /etc/fstab \
-        && sudo systemctl daemon-reload && sudo mount /efi \
-        && sudo grub-mkconfig -o /boot/grub/grub.cfg \
-        && sudo grep -qE '^[[:space:]]*linux[[:space:]]+/@[^[:space:]]*/boot/vmlinuz-' /boot/grub/grub.cfg \
-        && grub_efi /efi; then
-        ok "/boot is part of the system now, and the EFI partition is at /efi"
+        && sudo systemctl daemon-reload && sudo mount /efi && write_menu \
+        && sudo grep -qE '^[[:space:]]*linux[[:space:]]+/@[^[:space:]]*/boot/vmlinuz-' /boot/grub/grub.cfg; then
+        ok "the kernel is part of the system now, and the EFI partition is at /efi"
         return
     fi
 
@@ -501,15 +533,22 @@ move_boot() {
     # Only the copy: the partition isn't mounted there now
     if ! findmnt -n /boot >/dev/null; then sudo rm -rf /boot "$new"; sudo mkdir -m 755 /boot; fi
     if sudo install -m 644 "$tmp/fstab.old" /etc/fstab && sudo systemctl daemon-reload \
-        && sudo mount /boot && grub_efi /boot; then
+        && sudo mount /boot && sudo cp "$tmp/grub.cfg.old" /boot/grub/grub.cfg; then
         die "everything is as it was before"
     fi
-    die "it could not be put back — do NOT restart until /boot is mounted and GRUB is installed again"
+    die "it could not be put back — do NOT restart until /boot is mounted again, with GRUB's menu"
 }
 
 part_startup() {
-    step "Startup image"
+    step "Startup"
     move_boot
+    if grub_is_old; then
+        info "GRUB was upgraded, but the installed one is still the older version. That's fine, too"
+        if confirm "Install the new one, and write its menu again?"; then
+            write_menu || die "GRUB could not be renewed — do NOT restart until this is fixed"
+            ok "GRUB is renewed"
+        fi
+    fi
     local linux=/etc/grub.d/10_linux uki=/etc/grub.d/15_uki new_preset=0 new_grub=0
     if [[ ! -f $PRESET || ! -f $linux ]]; then info "only for the kernel 'linux' with GRUB"; return; fi
     if grep -qE '^[a-z]+_uki=' "$PRESET" || ! grep -q '^default_image=' "$PRESET"; then new_preset=1; fi
@@ -533,7 +572,7 @@ part_startup() {
 
     sudo chmod 755 "$linux"
     if [[ -e $uki ]]; then sudo chmod 644 "$uki"; fi
-    sudo grub-mkconfig -o /boot/grub/grub.cfg
+    write_menu
     sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg \
         || die "GRUB has no entry for the kernel — do NOT restart until this is fixed"
     ok "GRUB starts the classic image now"
@@ -992,7 +1031,7 @@ setup_group_boot() {
     part_startup
     if (( dry_run )); then return; fi
     if ! sudo grep -q 'themes/poly-dark' /boot/grub/grub.cfg && confirm "Write GRUB's menu again, with Veonar's theme?"; then
-        sudo grub-mkconfig -o /boot/grub/grub.cfg || die "grub-mkconfig failed — do NOT restart until this is fixed"
+        write_menu || die "GRUB's menu could not be written — do NOT restart until this is fixed"
     fi
 }
 
@@ -1059,7 +1098,7 @@ add_group() {
     local group=$1 missing how=-S
     step "Group $group"
     # GRUB's package alone doesn't make a computer start with it, and that can't be done blindly.
-    if [[ $group == boot ]] && (( ! dry_run )) && ! sudo test -f /boot/grub/grub.cfg; then
+    if [[ $group == boot ]] && (( ! dry_run )) && ! has_grub; then
         warn "this computer doesn't start with GRUB, so this group isn't for it"
         return
     fi
@@ -1174,7 +1213,7 @@ run_install() {
         warn "the group ai needs an Nvidia card and the group nvidia"
     fi
     # GRUB's package alone doesn't make a computer start with it, and that can't be done blindly.
-    if (( ! dry_run )) && ! sudo test -f /boot/grub/grub.cfg; then
+    if (( ! dry_run )) && ! has_grub; then
         warn "this computer doesn't start with GRUB, so the group boot is left out"
         mapfile -t all < <(printf '%s\n' "${all[@]}" | grep -vx boot)
     fi

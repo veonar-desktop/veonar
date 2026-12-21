@@ -94,7 +94,9 @@ By hand:
   1. Install an older `linux` and `linux-headers` from the [Arch Linux Archive](https://archive.archlinux.org/packages/l/linux/) with `sudo pacman -U`, and restart. `uname -r` shows the older one
   2. Upgrade with `sudo pacman -Syu`, and restart. `uname -r` shows the new one
   3. Start the snapshot from before the upgrade: the older kernel again, and the desktop works
-  4. Run `sudo veonar-rollback` and restart normally: still the older kernel
+  4. Restart normally, without a rollback: the boot menu still lists the snapshots
+  5. Start the snapshot again, run `sudo veonar-rollback`, and restart normally: still the older kernel
+- Going back works after GRUB was installed again: `sudo grub-install --target=x86_64-efi --efi-directory=/efi --boot-directory=/efi --removable` (on plain Arch `--bootloader-id=GRUB` instead of `--removable`), then roll back to a snapshot from before, and restart
 
 Not a fault in a virtual machine: the bar may show no temperature, because there is no sensor.
 

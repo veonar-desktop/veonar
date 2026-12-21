@@ -45,7 +45,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] `install.sh` on a plain Arch: ask everything at the start, on one page. The settings questions still come one by one after the packages
 - [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
 - [x] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
-- [x] The kernel is part of every snapshot: `/boot` is on btrfs, and the EFI partition at `/efi`
+- [x] The kernel is part of every snapshot: `/boot` is on btrfs, and GRUB on the EFI partition at `/efi`
 - [ ] More choices for the disk: encryption, a second system next to Veonar, other layouts. The first public version supports only Veonar's own: the whole disk, btrfs, not encrypted
 - [ ] ISO built automatically every month, with checksum and signature
 - [ ] A smaller ISO

@@ -39,6 +39,7 @@ from archinstall.lib.menu.helpers import Confirmation, Input, Notify, Selection
 from archinstall.lib.menu.util import delayed_warning, get_password
 from archinstall.lib.models.application import ZramAlgorithm
 from archinstall.lib.models.authentication import AuthenticationConfiguration
+from archinstall.lib.models.bootloader import Bootloader
 from archinstall.lib.models.device import (
 	BtrfsMountOption,
 	DeviceModification,
@@ -91,6 +92,7 @@ def has_nvidia_card() -> bool:
 def disk_layout(device) -> DiskLayoutConfiguration:
 	"""The whole disk: a small EFI partition, the rest btrfs with subvolumes and compression.
 	/boot is a folder of @, not a partition: so each snapshot has the kernel that fits it.
+	GRUB is not part of them: archinstall puts all of it on the EFI partition, in /efi/grub.
 	Snapshots get subvolumes of their own later, from veonar-setup."""
 	info = device.device_info
 	sector = info.sector_size
@@ -296,24 +298,6 @@ def pacman_conf(text: str) -> str:
 	return '\n'.join(out) + '\n'
 
 
-def install_grub(installation: Installer) -> None:
-	"""GRUB's start file on the EFI partition, everything else in /boot, which is on btrfs.
-	Not with archinstall's add_bootloader: it would put GRUB's menu on the EFI partition too."""
-	installation.add_additional_packages(['grub', 'efibootmgr'])
-	default = TARGET / 'etc/default/grub'
-	# As archinstall does: zswap would get in the way of swap in zram
-	text, count = re.subn(r'^GRUB_CMDLINE_LINUX=""$', 'GRUB_CMDLINE_LINUX="zswap.enabled=0 rootfstype=btrfs"',
-		default.read_text(), flags=re.MULTILINE)
-	if count != 1:
-		raise RuntimeError(f'no empty GRUB_CMDLINE_LINUX in {default}')
-	default.write_text(text)
-	# --removable: at the place every computer looks at, without an entry in its firmware
-	chroot('grub-install', '--target=x86_64-efi', '--efi-directory=/efi', '--boot-directory=/boot', '--removable')
-	chroot('grub-mkconfig', '-o', '/boot/grub/grub.cfg')
-	# Without this, archinstall reports a missing bootloader at the end
-	installation._helper_flags['bootloader'] = 'grub'
-
-
 def install_veonar(c: SimpleNamespace) -> None:
 	"""Key and repository, then veonar-setup does the rest inside the new system."""
 	print('\n==> Veonar: packages and settings. This downloads several GB.\n', flush=True)
@@ -359,7 +343,9 @@ def install(c: SimpleNamespace) -> bool:
 		installation.sanity_check()
 		installation.minimal_installation(hostname=c.hostname, locale_config=locale, pacman_config=PacmanConfiguration())
 		installation.setup_swap(algo=ZramAlgorithm.ZSTD)
-		install_grub(installation)
+		installation.add_bootloader(Bootloader.Grub, uki_enabled=False, bootloader_removable=True)
+		# Where grub-mkconfig, grub-btrfs and people look for it
+		(TARGET / 'boot/grub').symlink_to('../efi/grub')
 		install_network_config(NetworkConfiguration(NicType.NM), installation)
 		installation.create_users([c.account])
 		AuthenticationHandler().setup_auth(installation, auth, c.hostname)

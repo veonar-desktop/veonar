@@ -32,6 +32,7 @@ try "GRUB starts the kernel" sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlin
 try "the startup image can open snapshots" bash -c 'set -o pipefail; sudo lsinitcpio -l /boot/initramfs-linux.img | grep -x hooks/grub-btrfs-overlayfs'
 if on_btrfs /; then
     try "the kernel is part of the snapshots" bash -c '! findmnt /boot && sudo test -s /boot/vmlinuz-linux'
+    try "GRUB is on the EFI partition" bash -c '[[ -L /boot/grub && $(sudo findmnt -nT /boot/grub/grub.cfg -o FSTYPE) == vfat ]]'
     try "snapshots of /" bash -c '[[ -f /etc/snapper/configs/root ]] && findmnt /.snapshots'
     if sudo snapper -c root --csvout list --columns number 2>/dev/null | grep -q '^[1-9]'; then
         try "GRUB lists snapshots" sudo grep -q submenu /boot/grub/grub-btrfs.cfg
