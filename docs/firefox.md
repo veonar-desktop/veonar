@@ -1,12 +1,32 @@
 # Firefox
 
-"Firefox" in the launcher opens the default profile. Veonar makes it at the first start: vertical tabs on the right, a small toolbar, no bookmarks bar, the last session restored, Veonar's colors, and containers for Personal and Work. You can change all of that in Firefox.
+Firefox is Veonar's browser: `Super` + `W` opens it. It comes with vertical tabs on the right, Veonar's colors, an ad blocker and strict protection against tracking. When you open it again, your tabs are still there.
 
-If one Firefox is enough for you, there is nothing more to do. For more, open the profile manager: "Manage Profiles" at Firefox in the launcher (press → on Firefox), or `veonar-firefox manage`. It lists your profiles and can create, edit, clone, export, import and remove them, and choose the default. A clone is the profile as it is in Firefox now, also with changes you didn't save to its file: settings, add-ons, toolbar, containers and pinned tabs, but no logins or history. Pinned tabs are only copied between profiles: they are never in the settings file or an export. As a command: `veonar-firefox clone daily work`.
+You can change almost all of it in Firefox's settings, as usual. If one Firefox is enough for you, there is nothing more to do.
 
-Everything it does is also a command, `veonar-firefox`, which makes profiles from small files. Every profile is separate: its own logins, history, cookies, add-ons and settings, its own launcher entry, and it can run next to the others. Firefox profiles from before Veonar are not touched: `firefox` in a terminal still opens them.
+## Several profiles
 
-## Make a profile
+Profiles keep things apart, such as work and private. Each is a Firefox of its own, with its own logins, history, add-ons and settings, and they can be open side by side.
+
+To open the profile manager, press `Super` + `D`, choose Firefox, press `→`, and choose **Manage Profiles**.
+
+| Button | |
+|---|---|
+| **New profile** | Give it a name. It gets its own entry in the launcher |
+| **Make default** | "Firefox" and `Super` + `W` open this one from now on. **The old default is deleted**, with its logins, history and bookmarks |
+| **Clone…** | A new profile with the same settings, add-ons and pinned tabs, without logins and history |
+| **Export…**, **Import…** | Take the settings to another computer, without logins and history |
+| **Remove** | Deletes the profile, with its logins, history and bookmarks |
+
+It also has the most useful settings, such as the side of the tabs, the colors and saving passwords. **Apply** brings your changes in, while that Firefox is closed.
+
+**Netflix or Spotify doesn't play?** They need "Play protected video (DRM)". It's off, because it downloads closed-source code from Google. Turn it on in the profile you use them with.
+
+The rest of this page is for those who want to know more: the same with commands, and the file behind each profile.
+
+## With commands
+
+Everything the profile manager does is also a command, `veonar-firefox`. Each profile is made from a small file, which you can copy to other computers. Firefox profiles from before Veonar are not touched: `firefox` in a terminal still opens them.
 
 ```bash
 veonar-firefox create daily --name "Firefox Daily"
@@ -26,6 +46,14 @@ veonar-firefox apply daily
 ```
 
 `create` can also start from a file: `--from FILE`, or `--from default` for Veonar's defaults.
+
+A clone is the profile as it is in Firefox now, also with changes you didn't save to its file:
+
+```bash
+veonar-firefox clone daily work
+```
+
+Pinned tabs are only copied between profiles. They are never in the file or an export.
 
 ## Look
 

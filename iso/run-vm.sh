@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Boot the newest ISO from iso/out in a virtual machine (UEFI, 8 GB RAM).
 #   iso/run-vm.sh          no disk
-#   iso/run-vm.sh --disk   with a 60 GB test disk (iso/out/disk.qcow2), kept between runs
+#   iso/run-vm.sh --disk   with a 60 GB test disk (iso/out/disk.qcow2), kept between runs.
+#                          Always starts the ISO, also after a restart
 #   iso/run-vm.sh --installed   only that disk, without the ISO: what veonar-install made
 #   (delete iso/out/disk.qcow2 to start over)
 #
@@ -22,6 +23,12 @@ firmware=(-bios /usr/share/edk2/x64/OVMF.4m.fd)
 network=user,id=net
 arch_disk=$out/arch-test.qcow2 arch_vars=$out/arch-test-vars.fd
 
+# The ISO as the first thing to start from, also when the disk has a system on it. The firmware
+# prefers the disk, and ignores QEMU's -boot; it only follows bootindex.
+start_from_iso() {
+    args+=(-drive "file=$iso,if=none,id=iso,media=cdrom,readonly=on" -device ide-cd,drive=iso,bootindex=0)
+}
+
 case ${1:-} in
     --arch-save|--arch-reset)
         if pgrep -f "file=$arch_disk" >/dev/null; then echo "shut the virtual machine down first" >&2; exit 1; fi
@@ -40,7 +47,7 @@ if [[ ${1:-} == --arch || ${1:-} == --arch-installed ]]; then
         [[ -e $iso ]] || { echo "no $iso — see docs/vm-test.md" >&2; exit 1; }
         [[ -e $arch_disk ]] || qemu-img create -f qcow2 "$arch_disk" 60G
         [[ -e $arch_vars ]] || cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$arch_vars"
-        args+=(-cdrom "$iso" -boot d)
+        start_from_iso
     else
         iso=$arch_disk
         [[ -e $arch_disk && -e $arch_vars ]] || { echo "no such disk yet — start with --arch" >&2; exit 1; }
@@ -57,7 +64,7 @@ elif [[ ${1:-} == --installed ]]; then
 else
     iso=$(find "$out" -maxdepth 1 -name 'veonar-*.iso' -printf '%T@ %p\n' | sort -n | tail -n1 | cut -d' ' -f2-)
     [[ -n $iso ]] || { echo "no ISO in $out — build one first (iso/README.md)" >&2; exit 1; }
-    args+=(-cdrom "$iso")
+    start_from_iso
     if [[ ${1:-} == --disk ]]; then
         [[ -e $disk ]] || qemu-img create -f qcow2 "$disk" 60G
         args+=(-drive "file=$disk,if=virtio")

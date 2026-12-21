@@ -1,0 +1,25 @@
+# Documentation
+
+New here? Read the first two pages, and look at the others when you need them.
+
+## Using Veonar
+
+| Page | |
+|---|---|
+| [Install Veonar](install.md) | From the USB stick, or on an existing Arch system |
+| [First steps](first-steps.md) | Windows, workspaces, the launcher and the most important keys |
+| [Make it yours](make-it-yours.md) | Your own keys, apps, monitors, bar and wallpaper |
+| [Firefox](firefox.md) | Profiles for work, private and more |
+| [Updates and snapshots](updates.md) | Upgrading, and going back when an update breaks something |
+| [When something goes wrong](problems.md) | What to do, sorted by what you see |
+
+## Going further
+
+| Page | |
+|---|---|
+| [Your own additions](personal.md) | The same settings and apps on all your computers |
+| [Snapshots and rollback](snapshots.md) | How snapshots, the kernel and GRUB work together |
+| [Working on Veonar](development.md) | Change Veonar itself, and see it at once |
+| [Try Veonar in a virtual machine](vm-test.md) | Installing without a real computer, and what to test |
+
+What is planned, and what doesn't work yet: [roadmap](../ROADMAP.md).
