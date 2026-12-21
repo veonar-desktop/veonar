@@ -18,14 +18,22 @@ finish() {
 trap finish EXIT
 
 say "Checking for updates"
-repo=$(checkupdates 2>/dev/null)
-flat=$(command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=application 2>/dev/null)
+unchecked=()
+repo=$(checkupdates 2>/dev/null); rc=$?
+# checkupdates: 0 = updates, 2 = none, anything else = error (e.g. offline)
+(( rc == 0 || rc == 2 )) || unchecked+=("pacman")
+flat=''
+if command -v flatpak >/dev/null; then
+    flat=$(flatpak remote-ls --updates --columns=application 2>/dev/null) || unchecked+=("flatpak")
+fi
 aur=$(command -v paru >/dev/null && paru -Qua 2>/dev/null)
 
 [[ -n $repo ]] && { echo "pacman:";  sed 's/^/  /' <<< "$repo"; }
 [[ -n $flat ]] && { echo "flatpak:"; sed 's/^/  /' <<< "$flat"; }
 [[ -n $aur  ]] && { echo "AUR:";     sed 's/^/  /' <<< "$aur"; }
+(( ${#unchecked[@]} )) && warn "could not check: ${unchecked[*]} — is there a connection?"
 if [[ -z $repo$flat$aur ]]; then
+    (( ${#unchecked[@]} )) && exit 1
     printf '%sEverything is up to date.%s\n' "$green" "$reset"
     exit 0
 fi
@@ -35,7 +43,8 @@ reboot_pkgs=$(printf '%s\n%s\n' "$repo" "$aur" \
     | grep -oE '^(linux(-lts|-zen|-hardened|-rt|-rt-lts)?|linux-firmware[^ ]*|(amd|intel)-ucode|nvidia(-open)?(-dkms|-lts)?|nvidia-utils|mesa|systemd|hyprland|aquamarine) ' | sort -u | tr -d ' ' | paste -sd' ')
 [[ -n $reboot_pkgs ]] && warn "needs a reboot afterwards: $reboot_pkgs"
 
-read -rp $'\nUpgrade now? [Y/n] ' ans
+# No answer at all (the terminal is gone, Ctrl+D) is not a yes.
+read -rp $'\nUpgrade now? [Y/n] ' ans || exit 1
 [[ $ans == [nN]* ]] && exit 0
 
 failed=0

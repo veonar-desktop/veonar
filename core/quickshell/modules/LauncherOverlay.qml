@@ -179,6 +179,7 @@ PanelWindow {
                     const tab = line.indexOf("\t")
                     if (tab < 0) continue
                     const id = line.slice(0, tab)
+                    if (!/^[0-9]+$/.test(id)) continue    // ids end up in shell commands below
                     const preview = line.slice(tab + 1)
                     if (preview.startsWith("[[ binary data")) images.push({ id: id, preview: preview })
                     else texts.push({ id: id, preview: preview })
@@ -204,7 +205,7 @@ PanelWindow {
     // `cliphist delete` reads an "<id>\t<preview>" line from stdin, but only
     // the id actually matters for matching (verified directly: a deliberately
     // wrong preview text still deleted the right entry by id alone). ids are
-    // always plain integers from cliphist's own output, so embedding one in
+    // always plain integers (clipListProc skips anything else), so embedding one in
     // a shell command is safe — no arbitrary clipboard content ever touches
     // the command line. printf closes its own stdout when done, delivering
     // a real EOF, so cliphist (which reads until EOF for bulk-delete support)

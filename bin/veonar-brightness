@@ -42,7 +42,7 @@ fi
 # DDC is slow: keep the wanted value in a file and write it once scrolling stops.
 VCP_CODE=10
 DEBOUNCE_SECONDS=5
-dir=${XDG_RUNTIME_DIR:-/tmp}
+dir=${XDG_RUNTIME_DIR:-/run/user/$UID}
 state=$dir/veonar-brightness
 pending=$dir/veonar-brightness.pid
 

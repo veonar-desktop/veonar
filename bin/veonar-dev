@@ -55,7 +55,7 @@ confirm() {
     local answer
     if (( dry_run )); then info "would ask: $1"; return 1; fi
     if (( yes )); then return 0; fi
-    read -r -p "  ?? $1 [Y/n] " answer
+    read -r -p "  ?? $1 [Y/n] " answer || die "no answer, so nothing more is done"
     [[ ${answer:-y} =~ ^[Yy] ]]
 }
 

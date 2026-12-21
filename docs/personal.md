@@ -22,7 +22,7 @@ Every file is optional:
 | `links.txt` | Links into your home folder: `path-in-this-folder  ~/target`. They win over Veonar's own ([install/links.txt](../install/links.txt)) |
 | `greeter.lua` | Settings for the login screen, copied to `/etc/veonar/greeter.lua` |
 | `code/extensions.txt` | VS Code extensions, one per line |
-| `aur.sh` | An extra step at the end: a shell script with a function `step_aur`. Veonar itself uses no AUR. Packages marked `# AUR` in `packages.txt` are left to it |
+| `aur.sh` | An extra step at the end: a shell script with a function `step_aur`. Veonar itself uses no AUR. Packages marked `# AUR` in `packages.txt` are left to it. `--dry-run` only names it and doesn't run it |
 
 For example, `links.txt` with your Hyprland settings:
 

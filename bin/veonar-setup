@@ -104,7 +104,7 @@ confirm() {
     local answer
     if (( dry_run )); then info "would ask: $1"; return 1; fi
     if (( yes )); then return 0; fi
-    read -r -p "  ?? $1 [Y/n] " answer
+    read -r -p "  ?? $1 [Y/n] " answer || die "no answer, so nothing more is done"
     [[ ${answer:-y} =~ ^[Yy] ]]
 }
 
@@ -705,7 +705,7 @@ run_first_login() {
         step "Group $group"
         if declare -F "setup_group_$group" >/dev/null; then "setup_group_$group" || warn "group $group isn't set up. Later: veonar-setup add $group"; fi
     done < "$FIRST_LOGIN_LIST"
-    rm -f "$FIRST_LOGIN_LIST"
+    if (( ! dry_run )); then rm -f "$FIRST_LOGIN_LIST"; fi
 }
 
 # ---- home folder --------------------------------------------------------------------
@@ -1195,7 +1195,8 @@ choose_groups() {
                 "$(sed -n '1s/^# Optional: //p' "$GROUPS_DIR/${names[i]}.txt")"
         done
         if (( dry_run || yes )); then break; fi
-        read -r -p "  ?? Numbers to tick or untick, e.g. 2 4. Enter when it's right: " answer
+        read -r -p "  ?? Numbers to tick or untick, e.g. 2 4. Enter when it's right: " answer \
+            || die "no answer, so nothing more is done"
         [[ -n ${answer//[[:space:],]/} ]] || break
         for number in ${answer//,/ }; do
             if [[ $number =~ ^[0-9]+$ ]] && (( number >= 1 && number <= ${#names[@]} )); then

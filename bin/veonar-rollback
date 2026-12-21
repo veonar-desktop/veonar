@@ -44,7 +44,8 @@ if [[ ${1:-} == --cleanup ]]; then
     for o in "${old[@]}"; do
         # Nested subvolumes first (systemd makes var/lib/machines etc.), deepest first.
         name=${o##*/}
-        btrfs subvolume list "$top" | awk '{print $NF}' | grep "^$name/" | sort -r \
+        # There may be none: awk, unlike grep, doesn't fail then.
+        btrfs subvolume list "$top" | awk -v dir="$name/" 'index($NF, dir) == 1 {print $NF}' | sort -r \
             | while read -r sub; do btrfs subvolume delete "$top/$sub" >/dev/null; done
         btrfs subvolume delete "$o" >/dev/null && info "deleted $name"
     done

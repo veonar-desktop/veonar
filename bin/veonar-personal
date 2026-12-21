@@ -39,7 +39,7 @@ confirm() {
     if [[ $default == n ]]; then hint='[y/N]'; fi
     if (( DRY_RUN )); then info "would ask: $1"; return 0; fi
     if (( ASSUME_YES )); then [[ $default == y ]]; return; fi
-    read -r -p "  ?? $1 $hint " answer
+    read -r -p "  ?? $1 $hint " answer || die "no answer, so nothing more is done"
     [[ ${answer:-$default} =~ ^[Yy] ]]
 }
 
@@ -234,6 +234,8 @@ add_code_extensions() {
 
 run_aur() {
     [[ -f $PERSONAL_DIR/aur.sh ]] || return 0
+    # It can do anything, also while it is only loaded: a dry-run can't promise it changes nothing
+    if (( DRY_RUN )); then step "Your aur.sh"; info "would run $(short "$PERSONAL_DIR/aur.sh")"; return; fi
     # shellcheck source=/dev/null
     source "$PERSONAL_DIR/aur.sh"
     declare -F step_aur >/dev/null || die "aur.sh has no function step_aur"
