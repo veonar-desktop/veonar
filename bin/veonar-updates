@@ -38,7 +38,10 @@ fi
 
 n_aur=0
 if command -v paru >/dev/null; then
-    n_aur=$(paru -Qua 2>/dev/null | grep -c .)
+    out=$(LC_ALL=C paru -Qua 2>&1); rc=$?
+    # paru: 1 = no updates, but also an error (e.g. offline). Only its message tells which.
+    if (( rc > 1 )) || [[ $out == *error:* ]]; then errors+=("AUR"); fi
+    n_aur=$(grep -c -- ' -> ' <<< "$out")
 fi
 
 total=$(( n_repo + n_flatpak + n_aur ))

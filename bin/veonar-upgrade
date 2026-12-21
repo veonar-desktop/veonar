@@ -26,7 +26,13 @@ flat=''
 if command -v flatpak >/dev/null; then
     flat=$(flatpak remote-ls --updates --columns=application 2>/dev/null) || unchecked+=("flatpak")
 fi
-aur=$(command -v paru >/dev/null && paru -Qua 2>/dev/null)
+aur=''
+if command -v paru >/dev/null; then
+    out=$(LC_ALL=C paru -Qua 2>&1); rc=$?
+    # paru: 1 = no updates, but also an error (e.g. offline). Only its message tells which.
+    if (( rc > 1 )) || [[ $out == *error:* ]]; then unchecked+=("AUR"); fi
+    aur=$(grep -- ' -> ' <<< "$out")
+fi
 
 [[ -n $repo ]] && { echo "pacman:";  sed 's/^/  /' <<< "$repo"; }
 [[ -n $flat ]] && { echo "flatpak:"; sed 's/^/  /' <<< "$flat"; }
