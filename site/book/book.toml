@@ -1,7 +1,7 @@
 # The documentation part of veonar.io. site/build.py copies this folder, adds docs/ and builds it.
 [book]
 title = "Veonar"
-description = "Documentation of Veonar, a finished desktop for Arch Linux"
+description = "Documentation of Veonar, an opinionated desktop for Arch Linux"
 language = "en"
 src = "docs"
 
