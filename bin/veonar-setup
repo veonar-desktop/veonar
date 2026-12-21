@@ -1035,8 +1035,22 @@ setup_group_boot() {
     fi
 }
 
+# nerdctl run --init (init: true in compose files) takes a program called tini from this
+# system. Arch has no tini, but catatonit does the same. In /usr/local/bin, which pacman
+# never touches.
+init_link() {
+    local link=/usr/local/bin/tini
+    if command -v tini >/dev/null; then ok "containers can have an init (--init)"; return; fi
+    if [[ ! -x /usr/bin/catatonit ]]; then return; fi
+    if [[ -e $link || -L $link ]]; then warn "$link is there, but doesn't work: --init won't either"; return; fi
+    confirm "Let containers use catatonit as their init (--init)?" || return 0
+    if sudo ln -s /usr/bin/catatonit "$link"; then ok "done"; else warn "could not make the link $link"; fi
+}
+
 # Containers without a root daemon: containerd runs as a service of the user.
 setup_group_containers() {
+    # Needs root, so not at the first login
+    init_link
     # It needs the account logged in: done at its first login (run_first_login)
     if (( new_system )); then
         local list

@@ -88,6 +88,7 @@ By hand:
 - Firefox, the file manager, Neovim and VS Code open, and have Veonar's colors
 - Neovim gets its plugins at the first start, without errors
 - `nerdctl run --rm hello-world` works, if you chose `containers`. After the ISO, `systemctl --user status containerd` shows it running from the first login on
+- `nerdctl run --rm --init alpine echo ok` prints `ok`: the init for containers (`/usr/local/bin/tini`, a link to `catatonit`) works
 - GRUB has a submenu with snapshots, and one of them starts
 - Going back works: [updates.md](updates.md#go-back-to-an-older-system)
 - Going back works **past a kernel update**:

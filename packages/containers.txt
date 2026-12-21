@@ -8,3 +8,4 @@ cni-plugins
 buildkit
 rootlesskit
 slirp4netns
+catatonit  # for --init (init: true in compose); veonar-setup links it as tini
