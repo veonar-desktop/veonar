@@ -124,6 +124,10 @@ if ! btrfs subvolume snapshot "$snap" "$top/$ROOT_SUBVOL" >/dev/null; then
     die "could not create the new $ROOT_SUBVOL — nothing changed"
 fi
 
+# snap-pac makes its snapshots while pacman runs, so pacman's lock file is in them. Nothing
+# runs in the new root yet; left there, it would stop the next upgrade.
+rm -f "$top/$ROOT_SUBVOL/var/lib/pacman/db.lck"
+
 info "new $ROOT_SUBVOL = snapshot $n; old root kept as $broken"
 info "reboot now. When all is well, delete the old root with:"
 info "  sudo veonar-rollback --cleanup"

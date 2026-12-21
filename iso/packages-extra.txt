@@ -17,8 +17,5 @@ arch-install-scripts
 veonar-keyring
 veonar-theme  # brings veonar-artwork
 
-# --- hardware ---
-sof-firmware  # sound on many laptops
-
 # --- graphics ---
 vulkan-nouveau  # Nvidia from the RTX 2000 series on: Mesa has no OpenGL for them without it, and Hyprland needs that

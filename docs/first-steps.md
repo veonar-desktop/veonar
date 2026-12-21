@@ -129,3 +129,4 @@ The terminal is kitty with zsh. The command line has the keys of Vim: you can ty
 - [Make it yours](make-it-yours.md): your keys, apps, bar and wallpaper
 - [Firefox](firefox.md): profiles for work, private and more
 - [Updates and snapshots](updates.md): upgrading, and going back when an update breaks something
+- [When something goes wrong](problems.md)

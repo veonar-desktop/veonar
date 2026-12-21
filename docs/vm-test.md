@@ -97,6 +97,8 @@ By hand:
   3. Start the snapshot from before the upgrade: the older kernel again, and the desktop works
   4. Restart normally, without a rollback: the boot menu still lists the snapshots
   5. Start the snapshot again, run `sudo veonar-rollback`, and restart normally: still the older kernel
+- After a rollback, `ls /var/lib/pacman/db.lck` finds nothing, and `sudo pacman -Syu` works
+- GRUB can be repaired from the ISO: delete `/efi/EFI/BOOT/BOOTX64.EFI` in the VM and restart. It doesn't start any more. Then start the ISO with the same disk, and follow [There is no boot menu](problems.md#there-is-no-boot-menu)
 - Going back works after GRUB was installed again: `sudo grub-install --target=x86_64-efi --efi-directory=/efi --boot-directory=/efi --removable` (on plain Arch `--bootloader-id=GRUB` instead of `--removable`), then roll back to a snapshot from before, and restart
 
 Not a fault in a virtual machine: the bar may show no temperature, because there is no sensor.

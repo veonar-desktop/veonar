@@ -471,6 +471,17 @@ write_menu() {
     sudo grub-mkconfig -o /boot/grub/grub.cfg
 }
 
+# Without this, there would be nothing to go back to until the next pacman run.
+snapshot_after_move() {
+    if [[ ! -f /etc/snapper/configs/root ]]; then return 0; fi    # the part "snapshots" comes later
+    info "older snapshots have no kernel, so they can't be started any more and leave the boot menu"
+    if sudo snapper -c root create --cleanup-algorithm number --description "the kernel is in the snapshots from here on"; then
+        ok "made a new snapshot, which can be started"
+    else
+        warn "could not make a new snapshot. The next pacman run makes one"
+    fi
+}
+
 # The kernel belongs into the snapshots, so that it always fits the system in them: /boot is a
 # folder of the system. GRUB doesn't: it's on the EFI partition as a whole, in /efi/grub, so
 # its parts always fit each other, and the menu is there even if the system is broken.
@@ -525,6 +536,7 @@ move_boot() {
         && sudo systemctl daemon-reload && sudo mount /efi && write_menu \
         && sudo grep -qE '^[[:space:]]*linux[[:space:]]+/@[^[:space:]]*/boot/vmlinuz-' /boot/grub/grub.cfg; then
         ok "the kernel is part of the system now, and the EFI partition is at /efi"
+        snapshot_after_move
         return
     fi
 

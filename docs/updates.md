@@ -124,4 +124,6 @@ It's safe to run at any time, and asks before each change. You only need it when
 
 ## More
 
+Other problems, and what to do: [When something goes wrong](problems.md).
+
 How the snapshots are stored, and how to convert older ones: [snapshots.md](snapshots.md).

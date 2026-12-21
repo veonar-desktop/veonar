@@ -5,6 +5,8 @@ base
 base-devel
 linux
 linux-firmware
+sof-firmware  # sound on many laptops
+wireless-regdb  # which Wi-Fi channels each country allows
 linux-headers
 amd-ucode
 intel-ucode
