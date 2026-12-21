@@ -45,6 +45,8 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] `install.sh` on a plain Arch: ask everything at the start, on one page. The settings questions still come one by one after the packages
 - [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
 - [x] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
+- [x] The kernel is part of every snapshot: `/boot` is on btrfs, and the EFI partition at `/efi`
+- [ ] More choices for the disk: encryption, a second system next to Veonar, other layouts. The first public version supports only Veonar's own: the whole disk, btrfs, not encrypted
 - [ ] ISO built automatically every month, with checksum and signature
 - [ ] A smaller ISO
 
@@ -61,13 +63,14 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [x] Cheatsheet: tabs for tmux and Neovim
 - [ ] Show the cheatsheet at the first login
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
-- [ ] README: rewrite it. Much of it is out of date since Veonar comes as packages
+- [x] README: rewritten for the packages and the one-step ISO
 - [ ] Documentation for users and for developers, reviewed as a whole
 - [ ] veonar.io, showing the same documentation as `docs/`
 
 ## Known issues
 
 - Setups with several monitors have rough edges
+- tmux: `Alt` + `1` to `4` don't switch windows, because Hyprland uses them for the magic workspaces. `Ctrl` + `Space`, then the number, works. To be solved when the terminal and Hyprland settings are gone through, after the first release
 - Closing the lid turns the built-in screen off, also when it's the only one; untested with an external monitor
 
 ## Decided

@@ -101,12 +101,12 @@ fi
 snap=/.snapshots/$n/snapshot
 [[ -d $snap ]] || die "snapshot $n not found ($snap)"
 
-# The kernel lives in /boot (the ESP), outside the snapshots: the snapshot must
-# still have modules for the installed kernel, or the system boots without them.
-kver=$(file -bL /boot/vmlinuz-linux 2>/dev/null | grep -o 'version [^ ]*' | cut -d' ' -f2 || true)
-if [[ -n $kver && ! -d $snap/usr/lib/modules/$kver ]]; then
-    printf '\n  !! snapshot %s has no modules for the installed kernel %s.\n' "$n" "$kver"
-    printf '     After the reboot, reinstall the kernel: sudo pacman -S linux\n'
+# /boot is part of @, so a snapshot brings its own kernel. One without a kernel comes from a
+# time when /boot was a partition of its own, and couldn't start.
+kernels=("$snap"/boot/vmlinuz-*)
+[[ -s ${kernels[0]} ]] || die "snapshot $n has no kernel in its /boot, so it couldn't start — nothing changed"
+if findmnt -n /boot >/dev/null; then
+    die "/boot is a partition of its own, and wouldn't go back with the system. First: veonar-setup startup"
 fi
 
 printf '\nSnapshot %s: %s\n' "$n" "$(describe "$n")"

@@ -20,7 +20,8 @@
 #   snapshots   snapper for / and /home
 #   login       unlock GNOME Keyring with the login password
 #   firewall    turn ufw on
-#   startup     a classic startup image, which GRUB's snapshot entries need
+#   startup     /boot inside the system, so snapshots have their own kernel, and a classic
+#               startup image, which GRUB's snapshot entries need
 #   keyboard    the layout for the desktop, and Caps Lock as Escape
 #   locale      generate the language the system is set to
 #   services    network, Bluetooth, power profiles and Veonar's login screen
@@ -49,7 +50,7 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 ALL_PARTS=(pacman snapshots login firewall startup keyboard locale services home code)
 dry_run=0 yes=0 testing='' parts=() add=0 choices=0 groups=() install=0 with=''
@@ -435,8 +436,80 @@ classic_preset() {
     ' "$1"
 }
 
+# grub_efi — put GRUB's start file on the EFI partition mounted at $1, wherever it already is
+grub_efi() {
+    local efi=$1 file id done=0
+    while IFS= read -r file; do
+        id=$(basename "$(dirname "$file")")
+        if [[ ${id^^} == BOOT ]]; then
+            sudo grub-install --target=x86_64-efi --efi-directory="$efi" --boot-directory=/boot --removable || return 1
+        else
+            sudo grub-install --target=x86_64-efi --efi-directory="$efi" --boot-directory=/boot --bootloader-id="$id" || return 1
+        fi
+        done=1
+    done < <(sudo find "$efi/EFI" -mindepth 2 -maxdepth 2 \( -iname grubx64.efi -o -iname bootx64.efi \) \
+        -exec grep -lq GRUB {} \; -print)
+    (( done ))
+}
+
+# archinstall mounts the EFI partition at /boot, so the kernel is outside the snapshots: an
+# older one then has no modules for it, and doesn't start. Move /boot into the system, and the
+# EFI partition to /efi. The old files stay on it; a failing step puts everything back.
+move_boot() {
+    local new=/boot.veonar-new
+    if ! findmnt -n /boot >/dev/null; then ok "/boot is part of the system, and of its snapshots"; return; fi
+    if [[ $(findmnt -no FSTYPE /) != btrfs ]]; then return; fi
+    info "/boot is a partition of its own: snapshots have no kernel, and may not start after an update"
+    if [[ $(findmnt -no FSTYPE /boot) != vfat || ! -d /sys/firmware/efi || $(uname -m) != x86_64 ]] \
+        || findmnt -n /efi >/dev/null || ! command -v grub-install >/dev/null \
+        || [[ $(awk '$1 !~ /^#/ && $2 == "/boot"' /etc/fstab | wc -l) != 1 ]]; then
+        warn "it can't be moved by itself here. Veonar supports the EFI partition at /efi, and /boot on btrfs"
+        return
+    fi
+    confirm "Move it into the system? The EFI partition is then at /efi" || return 0
+
+    sudo rm -rf "$new"
+    sudo mkdir -m 755 "$new"
+    # Without the EFI folder: that belongs to the partition
+    if ! sudo find /boot -mindepth 1 -maxdepth 1 ! -iname EFI -exec cp -r --no-preserve=mode,ownership -t "$new" {} +; then
+        sudo rm -rf "$new"
+        die "/boot could not be copied, nothing changed"
+    fi
+    cp /etc/fstab "$tmp/fstab.old"
+    awk '$1 !~ /^#/ && $2 == "/boot" { sub(/[[:space:]]\/boot[[:space:]]/, "\t/efi\t") } { print }' /etc/fstab > "$tmp/fstab"
+    backup /etc/fstab
+    if ! sudo umount /boot; then
+        sudo rm -rf "$new"
+        die "/boot is in use, nothing changed. Try again after a restart"
+    fi
+    if ! sudo rmdir /boot; then
+        sudo rm -rf "$new"
+        sudo mount /boot
+        die "there are files hidden below the partition at /boot, nothing changed. Look at them first"
+    fi
+    if sudo mv "$new" /boot && sudo mkdir -p /efi && sudo install -m 644 "$tmp/fstab" /etc/fstab \
+        && sudo systemctl daemon-reload && sudo mount /efi \
+        && sudo grub-mkconfig -o /boot/grub/grub.cfg \
+        && sudo grep -qE '^[[:space:]]*linux[[:space:]]+/@[^[:space:]]*/boot/vmlinuz-' /boot/grub/grub.cfg \
+        && grub_efi /efi; then
+        ok "/boot is part of the system now, and the EFI partition is at /efi"
+        return
+    fi
+
+    warn "that didn't work. Putting everything back"
+    if findmnt -n /efi >/dev/null; then sudo umount /efi; fi
+    # Only the copy: the partition isn't mounted there now
+    if ! findmnt -n /boot >/dev/null; then sudo rm -rf /boot "$new"; sudo mkdir -m 755 /boot; fi
+    if sudo install -m 644 "$tmp/fstab.old" /etc/fstab && sudo systemctl daemon-reload \
+        && sudo mount /boot && grub_efi /boot; then
+        die "everything is as it was before"
+    fi
+    die "it could not be put back — do NOT restart until /boot is mounted and GRUB is installed again"
+}
+
 part_startup() {
     step "Startup image"
+    move_boot
     local linux=/etc/grub.d/10_linux uki=/etc/grub.d/15_uki new_preset=0 new_grub=0
     if [[ ! -f $PRESET || ! -f $linux ]]; then info "only for the kernel 'linux' with GRUB"; return; fi
     if grep -qE '^[a-z]+_uki=' "$PRESET" || ! grep -q '^default_image=' "$PRESET"; then new_preset=1; fi
@@ -910,6 +983,8 @@ setup_group_terminal() {
 }
 
 setup_group_boot() {
+    # First: the first snapshot must already have the kernel
+    move_boot
     part_snapshots
     turn_on "cleaning up snapshots, and listing them in GRUB" \
         snapper-timeline.timer snapper-cleanup.timer grub-btrfsd.service

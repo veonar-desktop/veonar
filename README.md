@@ -15,7 +15,7 @@ The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 - **Desktop:** Hyprland with dynamic tiling, vim-style keys and magic workspaces, each one key away with its app already open
 - **Veonar's shell:** bar, launcher (apps, clipboard history, emoji), notifications, lock screen, logout menu and login screen, all in one style
 - **One look:** Gruvbox dark with a green accent for GTK, Qt and KDE apps, the terminal and the shell
-- **Snapshots:** btrfs snapshots before and after every `pacman` run, bootable from GRUB, with `veonar-rollback` to go back for good ([how it works](docs/snapshots.md))
+- **Snapshots:** btrfs snapshots before and after every `pacman` run, bootable from GRUB, with `veonar-rollback` to go back for good ([how it works](docs/updates.md))
 - **Firefox with profiles:** private by default, in Veonar's colors, and a window to create, clone, export and import profiles ([how it works](docs/firefox.md))
 - **Terminal:** kitty, zsh, tmux and a configured Neovim
 - **Containers and VMs**, if you want them: rootless containerd with `nerdctl`, and libvirt
@@ -23,85 +23,42 @@ The name comes from *carve* and *eon*: a timeless, handcrafted environment.
 
 ## Install
 
-### From the live ISO
+**From the live ISO:** it boots straight into Veonar, so you can try it without changing your computer. **Install Veonar** in the launcher then installs it in one step: one menu asks for the disk, which is erased, your account and a few other things. After the restart you log in, and nothing more is asked. There is no download yet, but you can [build the ISO](iso/README.md) in a container.
 
-The live ISO boots straight into Veonar, so you can try it without changing your computer. **Install Veonar** in the launcher installs it, in one step:
-
-1. One menu asks everything: the disk, keyboard (and whether to swap Caps Lock and Escape), language, timezone, computer name, your account and the optional groups.
-2. After a summary, the disk is erased and Arch and Veonar are installed together. Saved Wi-Fi connections come along.
-3. Restart. The login screen comes up and nothing more is asked.
-
-Veonar takes the whole disk, always in the same way: made for UEFI, btrfs with subvolumes and snapshots, GRUB, swap in zram, no encryption. Anything else is for later, with `veonar-setup`.
-
-There is no download yet. You can build the ISO yourself in a container: [iso/README.md](iso/README.md). Nvidia cards run on the open-source driver in the live session; Nvidia's own driver is installed when the `nvidia` group is ticked.
-
-### On an existing Arch system
-
-You need Arch with a normal user that has `sudo`, and an internet connection. Veonar is tested with UEFI, **btrfs with subvolumes** and **GRUB**; without btrfs there are no snapshots. The [`archinstall` answers](docs/vm-test.md#2-archinstall) that fit are in the docs.
-
-As your normal user:
+**On an existing Arch system**, as your normal user:
 
 ```bash
 curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh | bash
 ```
 
-It adds Veonar's package repository and its key to pacman, then `veonar-setup install` shows the optional groups to tick, installs everything at once and sets it up, asking before each change. Then restart.
+It adds Veonar's package repository and key to pacman, installs everything and sets it up, asking before each change.
 
-To read the script first, [open it](install.sh), or download it:
+Nvidia's driver, containers, virtual machines, gaming and more are optional groups. You tick them while installing, or add them later with `veonar-setup add`.
 
-```bash
-curl -fsSLO https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh
-less install.sh
-bash install.sh
-```
-
-By hand, it's three steps: trust the key from [keys/](keys/README.md), add the repository from [conf/pacman.d/veonar.conf](conf/pacman.d/veonar.conf), then `sudo pacman -S veonar-keyring veonar-conf` and `veonar-setup install`. It's safe to run again; files it replaces are kept with the ending `.veonar-bak`.
-
-### Groups
-
-Both ways install the same groups. Always: the basic system tools, the apps, terminal tools, development tools, GRUB with snapshots, and the firewall. You can remove any of their packages. These are optional:
-
-| Group | |
-|---|---|
-| `nvidia` | Nvidia driver and settings (ticked if an Nvidia card is found) |
-| `ai` | AI and local models, needs `nvidia` |
-| `containers` | Containers with `nerdctl`, without Docker |
-| `virtualization` | Virtual machines with virt-manager |
-| `creative` | Creative apps |
-| `gaming` | Steam, Protontricks, MangoHud and LACT |
-| `mail` | Mail |
-| `tailscale` | Tailscale VPN |
-| `fonts` | All Nerd Fonts, about 8 GB |
-
-Add one later with `veonar-setup add containers`; without a name it lists them. `veonar-setup --help` lists everything it can do. `veonar-personal` adds your own packages and links, from a folder or git repository of your own: [docs/personal.md](docs/personal.md), with [an example](https://git.flouda.net/veonar/veonar-personal).
+**[The installation guide](docs/install.md)** has every step, what's needed, the list of groups, and how to do it by hand.
 
 ## First steps
-
-**Caps Lock and Escape are swapped**, unless you said no when installing. The keyboard layout is the one you chose then. Both can be changed, see [below](#make-it-yours).
 
 | Keys | |
 |---|---|
 | `Super` + `/` | **All shortcuts**, searchable. The one to remember |
+| `Super` + `D` | Launcher: apps, clipboard, emoji |
 | `Super` + `Enter` | Terminal |
-| `Super` + `D` | Launcher; `Tab` switches between apps, clipboard and emoji |
 | `Super` + `W` / `E` | Browser / files |
 | `Super` + `Q` / `F` / `T` | Close / fullscreen / float a window |
 | `Super` + `H` `J` `K` `L` | Move between windows |
 | `Super` + `1`–`9` | Switch workspace; with `Shift`, move the window there |
-| `Alt` + `1`–`4` | Magic workspaces, opened over the current one: browser, Markdown editor, text editor, files; with `Shift`, move the window there |
-| `Alt` + `S` | The same with a terminal |
-| `Super` + `.` | Emoji |
-| `Super` + `P` | Screenshot of an area to the clipboard; with `Shift`, to a file; with `Ctrl`, copies the text in it |
-| `Ctrl` + `Alt` + `L` / `Q` | Lock / logout menu |
-| `Ctrl` + `Alt` + `U` | Upgrade the system |
+| `Alt` + `1`–`4`, `S` | Magic workspaces, opened over the current one: browser, Markdown editor, text editor, files, terminal |
+| `Super` + `P` | Copy an area of the screen |
+| `Ctrl` + `Alt` + `L` / `Q` / `U` | Lock / logout menu / upgrade the system |
 
-All of them are in [core/hypr/config.lua](core/hypr/config.lua), section 8.
+**Caps Lock and Escape are swapped**, unless you said no when installing.
+
+**[First steps](docs/first-steps.md)** explains all of this: windows, workspaces, the launcher, the bar, screenshots and the terminal.
 
 ## Make it yours
 
-Your own settings live in one folder, `~/.config/veonar/`. They are applied on top of Veonar's defaults, so updates don't overwrite them.
-
-**Hyprland:** `hypr.lua` holds monitors, keys, default apps, what waits on the magic workspaces and startup programs. Start from the example:
+Your own settings live in one folder, `~/.config/veonar/`. They are applied on top of Veonar's defaults, so updates don't overwrite them. For monitors, shortcuts and default apps, start from the example:
 
 ```bash
 mkdir -p ~/.config/veonar
@@ -109,34 +66,11 @@ cp /usr/share/veonar/hypr/personal-example.lua ~/.config/veonar/hypr.lua
 hyprctl reload
 ```
 
-**Keyboard layout:** this is a system setting, so the login screen uses it too. For a German layout with Caps Lock and Escape swapped:
-
-```bash
-localectl set-x11-keymap de "" "" caps:swapescape
-```
-
-Leave out `caps:swapescape` for a normal Caps Lock. `hyprctl reload` applies it to the desktop, the login screen uses it from the next time on.
-
-**Terminal:** these use each program's normal syntax. Create the ones you need:
-
-| File in `~/.config/veonar/` | Example | Applies |
-|---|---|---|
-| `zshrc` | `alias gs='git status -s'` | in new terminals |
-| `kitty.conf` | `font_size 18` | in new terminals |
-| `tmux.conf` | `set -g status-position top` | after `Ctrl` + `Space`, then `r` |
-| `nvim.lua` | `vim.o.relativenumber = false` | when Neovim starts; plugins can be added with `vim.pack.add` |
-
-**The bar and the rest of the shell:** `shell.json` sets which items the bar shows and in what order, its height, the text size, the clock and the colors. Changes apply when you save. Start from the example:
-
-```bash
-cp /usr/share/veonar/quickshell/shell-example.json ~/.config/veonar/shell.json
-```
-
-**Wallpaper:** put an image (or a link to one) at `~/.config/veonar/wallpaper`.
+**[Make it yours](docs/make-it-yours.md)** explains this file, the keyboard layout, the bar, the wallpaper, the terminal programs, and adding or removing apps. To have the same on every computer, there is `veonar-personal`: [your own additions](docs/personal.md).
 
 ## Updates and packages
 
-Veonar is a set of packages, updated by `pacman` together with the rest of the system: `Ctrl` + `Alt` + `U`, or `sudo pacman -Syu`. Every `pacman` run takes a snapshot before and after, so a bad update can be undone from GRUB ([snapshots](docs/snapshots.md)).
+Veonar is a set of packages, updated by `pacman` together with the rest of the system: `Ctrl` + `Alt` + `U`, or `sudo pacman -Syu`. Every `pacman` run takes a snapshot before and after, so you can go back to an older system from GRUB: [updates and snapshots](docs/updates.md).
 
 | Package | Contents |
 |---|---|
@@ -167,7 +101,7 @@ None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and
 | [`iso/`](iso/README.md) | Builds the live ISO |
 | [`pkgs/`](pkgs) | Build files for Veonar's packages |
 | [`keys/`](keys/README.md) | The public key Veonar's packages are signed with |
-| [`docs/`](docs) | Firefox, snapshots and rollback, your own additions, [working on Veonar](docs/development.md), testing in a virtual machine |
+| [`docs/`](docs) | [Installing](docs/install.md), [first steps](docs/first-steps.md), [your own settings](docs/make-it-yours.md), [updates and snapshots](docs/updates.md), Firefox, your own additions, [working on Veonar](docs/development.md), testing in a virtual machine |
 | [`licenses/`](licenses/README.md) | What comes from other projects, and its licenses |
 
 ## Principles

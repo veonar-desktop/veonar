@@ -1,5 +1,7 @@
 # Snapshots and rollback
 
+How Veonar stores its snapshots. For using them, see [Updates and snapshots](updates.md).
+
 ## Layout
 
 | Subvolume | Mounted at | Snapshots |
@@ -17,14 +19,21 @@ The snapshot subvolumes are **not** inside `@` / `@home`: replacing `@` during a
 
 ## Rolling back root
 
-1. Reboot, pick **Arch Linux snapshots** in GRUB, boot the snapshot you want (read-only, with an overlay — changes there are thrown away). Two messages are normal here: "The root device is not configured to be mounted read-write" and "Failed to start Remount Root and Kernel File Systems".
-2. Check that it works.
-3. Run `sudo veonar-rollback`. It lists the snapshots, sees which one you booted (from the kernel command line) and offers it — or type another number. `sudo veonar-rollback N` skips the question. The current `@` is kept as `@broken-<date>`.
-4. Reboot. When everything is fine, delete the old root: `sudo veonar-rollback --cleanup` (lists every `@broken-*` and asks).
+The steps are in [Go back to an older system](updates.md#go-back-to-an-older-system). What happens in them:
+
+- GRUB starts the snapshot read-only, with an overlay in memory on top; changes there are thrown away. Two messages are normal: "The root device is not configured to be mounted read-write" and "Failed to start Remount Root and Kernel File Systems".
+- `sudo veonar-rollback` lists the snapshots, sees which one you booted (from the kernel command line) and offers it. `sudo veonar-rollback N` takes snapshot N without asking for the number, also from the normal system.
+- It renames the current `@` to `@broken-<date>`, and makes a new `@` from the snapshot. `--cleanup` lists every `@broken-*` and deletes them after asking.
 
 Snapshots don't include nested subvolumes (systemd's `/var/lib/machines`, `/var/lib/portables`): after a rollback those folders are empty, and systemd recreates what it needs. `--cleanup` deletes them along with the old root.
 
-`/boot` is the EFI partition, outside the snapshots: the kernel there doesn't roll back. If the snapshot is older than the last kernel update, the script warns — reinstall the kernel after the reboot (`sudo pacman -S linux`). The same applies when booting such a snapshot from GRUB.
+## The kernel
+
+`/boot` is a normal folder in `@`, so every snapshot contains the kernel, its startup image and GRUB's menu from that time. The kernel and its modules always fit together, both when starting a snapshot and after a rollback. GRUB reads all of it from btrfs. Only GRUB's small start file is on the EFI partition, mounted at `/efi`.
+
+`archinstall` mounts the EFI partition at `/boot` instead, which leaves the kernel out of the snapshots. `veonar-setup` (part `startup`) moves it: it copies the files, changes `/etc/fstab` and installs GRUB again. If a step fails, it puts everything back. The old files stay on the EFI partition, unused.
+
+Snapshots from before that move have no kernel and can't be started. `veonar-rollback` refuses them.
 
 ## Converting an existing nested `.snapshots` by hand
 

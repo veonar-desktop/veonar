@@ -31,6 +31,7 @@ try "GRUB shows Veonar's theme" sudo grep -q themes/poly-dark /boot/grub/grub.cf
 try "GRUB starts the kernel" sudo grep -qE '^[[:space:]]*linux[[:space:]].*vmlinuz-linux' /boot/grub/grub.cfg
 try "the startup image can open snapshots" bash -c 'set -o pipefail; sudo lsinitcpio -l /boot/initramfs-linux.img | grep -x hooks/grub-btrfs-overlayfs'
 if on_btrfs /; then
+    try "the kernel is part of the snapshots" bash -c '! findmnt /boot && sudo test -s /boot/vmlinuz-linux'
     try "snapshots of /" bash -c '[[ -f /etc/snapper/configs/root ]] && findmnt /.snapshots'
     if sudo snapper -c root --csvout list --columns number 2>/dev/null | grep -q '^[1-9]'; then
         try "GRUB lists snapshots" sudo grep -q submenu /boot/grub/grub-btrfs.cfg

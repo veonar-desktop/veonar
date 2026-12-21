@@ -84,6 +84,32 @@ add_include() {
     ' "$1"
 }
 
+# What /etc/pacman.conf becomes, written to $1
+new_pacman_conf() {
+    local conf=/etc/pacman.conf new=$1
+    cp "$conf" "$new"
+    if ! grep -qxF -- "$INCLUDE" "$new" && ! grep -qx '\[veonar\]' "$new"; then add_include "$conf" > "$new"; fi
+    # Steam and Nvidia's driver need its 32-bit packages
+    add_multilib "$new" > "$new.2" && mv "$new.2" "$new"
+}
+
+# --dry-run without Veonar's repository: the lists of packages come from there, so this can
+# only show the first part. Needs no sudo, changes nothing.
+show_first_part() {
+    step "What this would change first"
+    get_key
+    info "let pacman trust Veonar's key, $MAIN_KEY"
+    if [[ ! -f $REPO_CONF ]]; then info "write $REPO_CONF, with the repository https://repo.veonar.io/veonar"; fi
+    new_pacman_conf "$tmp/pacman.conf"
+    if ! cmp -s /etc/pacman.conf "$tmp/pacman.conf"; then
+        info "change /etc/pacman.conf, and keep the old one as pacman.conf.veonar-bak:"
+        diff -U0 /etc/pacman.conf "$tmp/pacman.conf" | grep '^[-+][^-+]' | sed 's/^/       /' || true
+    fi
+    info "update the system, and install veonar-keyring and veonar-conf"
+    info "then veonar-setup asks for the optional groups, installs everything and sets it up"
+    ok "nothing was changed"
+}
+
 add_repository() {
     local conf=/etc/pacman.conf new=$tmp/pacman.conf
     step "Veonar's package repository"
@@ -102,10 +128,7 @@ add_repository() {
             '[veonar]' 'SigLevel = Required' 'Server = https://repo.veonar.io/veonar/$arch' > "$tmp/veonar.conf"
         sudo install -m 644 "$tmp/veonar.conf" "$REPO_CONF"
     fi
-    cp "$conf" "$new"
-    if ! grep -qxF -- "$INCLUDE" "$new" && ! grep -qx '\[veonar\]' "$new"; then add_include "$conf" > "$new"; fi
-    # Steam and Nvidia's driver need its 32-bit packages
-    add_multilib "$new" > "$new.2" && mv "$new.2" "$new"
+    new_pacman_conf "$new"
     if ! cmp -s "$conf" "$new"; then
         pacman-conf --config "$new" --repo-list | grep -qx veonar || die "pacman can't read the new $conf. Nothing was changed"
         if [[ ! -e $conf.veonar-bak ]]; then sudo cp -a "$conf" "$conf.veonar-bak"; fi
@@ -119,8 +142,7 @@ main() {
     trap 'rm -rf "$tmp"' EXIT
     checks
     if [[ " $* " == *' --dry-run '* ]]; then
-        info "a dry-run needs Veonar's repository. Without --dry-run, this adds it first"
-        command -v veonar-setup >/dev/null || exit 0
+        if ! command -v veonar-setup >/dev/null; then show_first_part; exit 0; fi
         exec veonar-setup install "$@" < /dev/tty
     fi
     if ! pacman -Q veonar-conf veonar-keyring >/dev/null 2>&1; then

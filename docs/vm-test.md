@@ -64,7 +64,7 @@ iso/run-vm.sh --arch-installed
 
 ### 3. Veonar
 
-Log in, and install as in the [README](../README.md#install). `script` also writes down what happens:
+Log in, and install as in the [installation guide](install.md#on-an-existing-arch-system). `script` also writes down what happens:
 
 ```bash
 curl -fsSLO https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh
@@ -89,7 +89,12 @@ By hand:
 - Neovim gets its plugins at the first start, without errors
 - `nerdctl run --rm hello-world` works, if you chose `containers`. After the ISO, `systemctl --user status containerd` shows it running from the first login on
 - GRUB has a submenu with snapshots, and one of them starts
-- Going back works: [snapshots.md](snapshots.md)
+- Going back works: [updates.md](updates.md#go-back-to-an-older-system)
+- Going back works **past a kernel update**:
+  1. Install an older `linux` and `linux-headers` from the [Arch Linux Archive](https://archive.archlinux.org/packages/l/linux/) with `sudo pacman -U`, and restart. `uname -r` shows the older one
+  2. Upgrade with `sudo pacman -Syu`, and restart. `uname -r` shows the new one
+  3. Start the snapshot from before the upgrade: the older kernel again, and the desktop works
+  4. Run `sudo veonar-rollback` and restart normally: still the older kernel
 
 Not a fault in a virtual machine: the bar may show no temperature, because there is no sensor.
 

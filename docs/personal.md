@@ -1,6 +1,6 @@
 # Your own additions
 
-Settings go into `~/.config/veonar/`, see the [README](../README.md#make-it-yours). To have the same on every computer, keep your own packages, links and settings in one folder or git repository, and add it with `veonar-personal`:
+Settings go into `~/.config/veonar/`, see [Make it yours](make-it-yours.md). To have the same on every computer, keep your own packages, links and settings in one folder or git repository, and add it with `veonar-personal`:
 
 ```bash
 veonar-personal ~/my-veonar                              # a folder

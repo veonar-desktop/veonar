@@ -12,6 +12,7 @@ fixed here: btrfs on the whole disk, GRUB, the kernel linux, NetworkManager, swa
   veonar-install --check  only loads everything and builds the menu: the ISO build runs this
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,6 @@ from archinstall.lib.menu.helpers import Confirmation, Input, Notify, Selection
 from archinstall.lib.menu.util import delayed_warning, get_password
 from archinstall.lib.models.application import ZramAlgorithm
 from archinstall.lib.models.authentication import AuthenticationConfiguration
-from archinstall.lib.models.bootloader import Bootloader
 from archinstall.lib.models.device import (
 	BtrfsMountOption,
 	DeviceModification,
@@ -89,7 +89,8 @@ def has_nvidia_card() -> bool:
 
 # ---- the disk: Veonar's fixed layout ------------------------------------------------
 def disk_layout(device) -> DiskLayoutConfiguration:
-	"""The whole disk: 1 GiB to start from, the rest btrfs with subvolumes and compression.
+	"""The whole disk: a small EFI partition, the rest btrfs with subvolumes and compression.
+	/boot is a folder of @, not a partition: so each snapshot has the kernel that fits it.
 	Snapshots get subvolumes of their own later, from veonar-setup."""
 	info = device.device_info
 	sector = info.sector_size
@@ -99,16 +100,16 @@ def disk_layout(device) -> DiskLayoutConfiguration:
 		available = available.gpt_end()
 	available = available.align()
 
-	boot = PartitionModification(
+	efi = PartitionModification(
 		status=ModificationStatus.CREATE,
 		type=PartitionType.PRIMARY,
 		start=Size(1, Unit.MiB, sector),
-		length=Size(1, Unit.GiB, sector),
-		mountpoint=Path('/boot'),
+		length=Size(512, Unit.MiB, sector),
+		mountpoint=Path('/efi'),
 		fs_type=FilesystemType.FAT32,
-		flags=[PartitionFlag.BOOT, PartitionFlag.ESP] if device_handler.partition_table.is_gpt() else [PartitionFlag.BOOT],
+		flags=[PartitionFlag.BOOT, PartitionFlag.ESP],
 	)
-	root_start = boot.start + boot.length
+	root_start = efi.start + efi.length
 	root = PartitionModification(
 		status=ModificationStatus.CREATE,
 		type=PartitionType.PRIMARY,
@@ -124,7 +125,7 @@ def disk_layout(device) -> DiskLayoutConfiguration:
 		SubvolumeModification(Path('@log'), Path('/var/log')),
 		SubvolumeModification(Path('@pkg'), Path('/var/cache/pacman/pkg')),
 	]
-	modification.add_partition(boot)
+	modification.add_partition(efi)
 	modification.add_partition(root)
 	return DiskLayoutConfiguration(config_type=DiskLayoutType.Default, device_modifications=[modification])
 
@@ -215,7 +216,6 @@ class VeonarMenu(AbstractMenu[None]):
 
 	async def _select_account(self, preset):
 		def check(name: str | None) -> str | None:
-			import re
 			if name and re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}', name) and name != 'root':
 				return None
 			return 'Small letters, numbers, - and _; starting with a letter'
@@ -296,6 +296,24 @@ def pacman_conf(text: str) -> str:
 	return '\n'.join(out) + '\n'
 
 
+def install_grub(installation: Installer) -> None:
+	"""GRUB's start file on the EFI partition, everything else in /boot, which is on btrfs.
+	Not with archinstall's add_bootloader: it would put GRUB's menu on the EFI partition too."""
+	installation.add_additional_packages(['grub', 'efibootmgr'])
+	default = TARGET / 'etc/default/grub'
+	# As archinstall does: zswap would get in the way of swap in zram
+	text, count = re.subn(r'^GRUB_CMDLINE_LINUX=""$', 'GRUB_CMDLINE_LINUX="zswap.enabled=0 rootfstype=btrfs"',
+		default.read_text(), flags=re.MULTILINE)
+	if count != 1:
+		raise RuntimeError(f'no empty GRUB_CMDLINE_LINUX in {default}')
+	default.write_text(text)
+	# --removable: at the place every computer looks at, without an entry in its firmware
+	chroot('grub-install', '--target=x86_64-efi', '--efi-directory=/efi', '--boot-directory=/boot', '--removable')
+	chroot('grub-mkconfig', '-o', '/boot/grub/grub.cfg')
+	# Without this, archinstall reports a missing bootloader at the end
+	installation._helper_flags['bootloader'] = 'grub'
+
+
 def install_veonar(c: SimpleNamespace) -> None:
 	"""Key and repository, then veonar-setup does the rest inside the new system."""
 	print('\n==> Veonar: packages and settings. This downloads several GB.\n', flush=True)
@@ -341,7 +359,7 @@ def install(c: SimpleNamespace) -> bool:
 		installation.sanity_check()
 		installation.minimal_installation(hostname=c.hostname, locale_config=locale, pacman_config=PacmanConfiguration())
 		installation.setup_swap(algo=ZramAlgorithm.ZSTD)
-		installation.add_bootloader(Bootloader.Grub, uki_enabled=False, bootloader_removable=True)
+		install_grub(installation)
 		install_network_config(NetworkConfiguration(NicType.NM), installation)
 		installation.create_users([c.account])
 		AuthenticationHandler().setup_auth(installation, auth, c.hostname)
@@ -388,6 +406,12 @@ def finish(installed: bool) -> None:
 def main() -> int:
 	if not Path('/etc/veonar/live').exists() and '--check' not in sys.argv:
 		print('veonar-install only runs on the Veonar live system.', file=sys.stderr)
+		return 1
+
+	if not Path('/sys/firmware/efi').exists() and '--check' not in sys.argv:
+		print('This computer started in the old BIOS mode. Veonar needs UEFI:')
+		print('choose it in the firmware settings, then start from the USB stick again.')
+		input('Press Enter to close this window. ')
 		return 1
 
 	choices = SimpleNamespace(
