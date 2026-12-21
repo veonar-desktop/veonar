@@ -6,7 +6,7 @@
 
 ![Veonar's desktop: Neovim, a terminal and the file manager, tiled below the bar](site/screenshot.webp)
 
-**[veonar.io](https://veonar.io)** · [Documentation](https://veonar.io/docs/)
+**[veonar.io](https://veonar.io)** · [Download the ISO](https://repo.veonar.io/iso/veonar-x86_64.iso) · [Documentation](https://veonar.io/docs/)
 
 Veonar turns an Arch Linux system into a complete desktop: Hyprland for the windows, its own shell built with Quickshell, one Gruvbox look everywhere, and system snapshots you can boot and roll back to. It is not a new distribution. It is a curated, reproducible and upgradeable personality for Arch.
 

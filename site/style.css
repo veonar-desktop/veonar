@@ -58,6 +58,7 @@ section { max-width: 720px; margin: 48px auto 0; }
     font-size: 17px;
     text-decoration: none;
 }
+.top .note { margin-top: 12px; font-size: 15px; opacity: .75; }
 .button:hover { border-color: var(--green); }
 .button.main { border-color: var(--green); background: var(--green); color: var(--dark); font-weight: 700; }
 .button.main:hover { background: #b8bb26; }

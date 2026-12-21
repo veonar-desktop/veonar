@@ -20,7 +20,7 @@ It stops with an error, or says "Cannot open access to console, the root account
 
 ### There is no boot menu
 
-If you see `grub>` or `grub rescue>`, or the computer goes straight to its firmware settings, GRUB has to be installed again. You need the [Veonar USB stick](install.md); your system and files stay as they are.
+If you see `grub>` or `grub rescue>`, or the computer goes straight to its firmware settings, GRUB has to be installed again. You need a USB stick with the [Veonar ISO](https://repo.veonar.io/iso/veonar-x86_64.iso). If you don't have it any more, [make one](install.md#1-get-the-iso) on another computer. Your system and files stay as they are.
 
 1. Start the computer from the stick. Don't start the installer. Open a terminal with `Super` + `Enter`.
 2. Find your disk:

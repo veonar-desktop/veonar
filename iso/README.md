@@ -4,6 +4,9 @@ Built with Arch's `archiso` inside a container, from the same package lists and 
 installer uses. Boots straight to the desktop as user `live` (password `live`, for the lock
 and login screen).
 
+Only want to use it? [Download the newest one](https://repo.veonar.io/iso/veonar-x86_64.iso), and follow the
+[installation guide](../docs/install.md#from-the-live-iso). Building is for testing your own changes.
+
 ## Build
 
 Needs `nerdctl`, `buildkit` and about 30 GB of free space. Real root is required, because

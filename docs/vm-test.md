@@ -4,7 +4,15 @@ There are two ways to install, and both are worth testing: from Veonar's live IS
 
 ## From Veonar's live ISO
 
-Build the ISO ([iso/README.md](../iso/README.md)), then start it with an empty test disk:
+Download the ISO into `iso/out/`, in a copy of Veonar's repository:
+
+```bash
+mkdir -p iso/out
+curl -L -o iso/out/veonar-x86_64.iso https://repo.veonar.io/iso/veonar-x86_64.iso
+curl -s https://repo.veonar.io/iso/sha256sums.txt | grep ' veonar-x86_64.iso' | (cd iso/out && sha256sum -c)
+```
+
+To test your own changes, build one instead ([iso/README.md](../iso/README.md)). Then start it with an empty test disk:
 
 ```bash
 iso/run-vm.sh --disk

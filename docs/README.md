@@ -2,6 +2,8 @@
 
 New here? Read the first two pages, and look at the others when you need them.
 
+**[Download the ISO](https://repo.veonar.io/iso/veonar-x86_64.iso)** (3.4 GB) to try Veonar from a USB stick or install it. [Install Veonar](install.md#from-the-live-iso) goes through it step by step.
+
 ## Using Veonar
 
 | Page | |
