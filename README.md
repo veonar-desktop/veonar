@@ -102,6 +102,7 @@ None of them needs an AUR helper. The defaults live in `/usr/share/veonar/`, and
 | [`pkgs/`](pkgs) | Build files for Veonar's packages |
 | [`keys/`](keys/README.md) | The public key Veonar's packages are signed with |
 | [`docs/`](docs/README.md) | [Installing](docs/install.md), [first steps](docs/first-steps.md), [your own settings](docs/make-it-yours.md), [Firefox](docs/firefox.md), [updates and snapshots](docs/updates.md), [when something goes wrong](docs/problems.md) and more |
+| [`site/`](site/README.md) | The website veonar.io |
 | [`licenses/`](licenses/README.md) | What comes from other projects, and its licenses |
 
 ## Principles

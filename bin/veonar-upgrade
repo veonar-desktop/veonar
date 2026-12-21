@@ -30,9 +30,9 @@ if [[ -z $repo$flat$aur ]]; then
     exit 0
 fi
 
-# These only take effect after a reboot.
+# These only take effect after a reboot: kernels, firmware, drivers, and what the desktop runs on.
 reboot_pkgs=$(printf '%s\n%s\n' "$repo" "$aur" \
-    | grep -oE '^(linux[^ ]*|nvidia[^ ]*|mesa|systemd|hyprland|aquamarine) ' | sort -u | tr -d ' ' | paste -sd' ')
+    | grep -oE '^(linux(-lts|-zen|-hardened|-rt|-rt-lts)?|linux-firmware[^ ]*|(amd|intel)-ucode|nvidia(-open)?(-dkms|-lts)?|nvidia-utils|mesa|systemd|hyprland|aquamarine) ' | sort -u | tr -d ' ' | paste -sd' ')
 [[ -n $reboot_pkgs ]] && warn "needs a reboot afterwards: $reboot_pkgs"
 
 read -rp $'\nUpgrade now? [Y/n] ' ans

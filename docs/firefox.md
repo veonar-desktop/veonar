@@ -10,6 +10,8 @@ Profiles keep things apart, such as work and private. Each is a Firefox of its o
 
 To open the profile manager, press `Super` + `D`, choose Firefox, press `→`, and choose **Manage Profiles**.
 
+![The profile manager: the profiles on the left, the settings of the chosen one on the right](images/firefox-profiles.webp)
+
 | Button | |
 |---|---|
 | **New profile** | Give it a name. It gets its own entry in the launcher |

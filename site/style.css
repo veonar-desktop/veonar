@@ -1,0 +1,81 @@
+/* The front page of veonar.io. Colors as in core/quickshell/Theme.qml */
+:root {
+    color-scheme: dark;
+    --dark: #1d2021;
+    --bg: #282828;
+    --raised: #32302f;
+    --line: #504945;
+    --text: #d4be98;
+    --bright: #ebdbb2;
+    --green: #a9b665;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.6 system-ui, sans-serif;
+}
+a { color: var(--green); }
+a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+h1, h2, strong { color: var(--bright); }
+h1 { margin: 0 0 12px; font-size: clamp(30px, 6vw, 46px); line-height: 1.15; text-wrap: balance; }
+h2 { margin: 0 0 6px; font-size: 20px; }
+p { margin: 0 0 12px; }
+
+header, footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: center;
+    padding: 14px max(20px, calc((100% - 1060px) / 2));
+    background: var(--dark);
+}
+header a, footer a { color: var(--text); text-decoration: none; }
+header a:hover, footer a:hover { color: var(--bright); text-decoration: underline; }
+header .name {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    margin-right: auto;
+    color: var(--bright);
+    font-weight: 700;
+}
+nav { display: flex; gap: 20px; }
+
+main { max-width: 1100px; margin: 0 auto; padding: 0 20px 40px; }
+section { max-width: 720px; margin: 48px auto 0; }
+.top { padding-top: 32px; text-align: center; }
+.top p { font-size: 19px; text-wrap: balance; }
+.buttons { margin-top: 24px; }
+.button {
+    display: inline-block;
+    margin: 4px;
+    padding: 9px 22px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--bright);
+    font-size: 17px;
+    text-decoration: none;
+}
+.button:hover { border-color: var(--green); }
+.button.main { border-color: var(--green); background: var(--green); color: var(--dark); font-weight: 700; }
+.button.main:hover { background: #b8bb26; }
+
+figure { margin: 40px 0 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+
+.points {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px;
+    max-width: none;
+}
+.points div { padding: 18px 20px; border-radius: 8px; background: var(--raised); }
+.points p { margin: 0; font-size: 16px; }
+
+pre { margin: 0 0 12px; padding: 14px 16px; white-space: pre-wrap; overflow-wrap: break-word; border-radius: 8px; background: var(--dark); }
+code, kbd { font-family: "Fira Code", ui-monospace, monospace; font-size: .9em; color: var(--bright); }
+kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+footer { font-size: 15px; }

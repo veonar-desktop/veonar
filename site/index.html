@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veonar: a finished desktop for Arch Linux</title>
+<meta name="description" content="Keyboard-driven tiling with Hyprland, one look everywhere, and a way back when an update breaks something.">
+<meta name="theme-color" content="#1d2021">
+<link rel="icon" href="/veonar.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+<a class="name" href="/"><img src="/veonar.svg" alt="" width="28" height="28">Veonar</a>
+<nav>
+<a href="/docs/">Documentation</a>
+<a href="https://git.flouda.net/veonar/veonar">Source code</a>
+</nav>
+</header>
+
+<main>
+<section class="top">
+<h1>A finished desktop for Arch Linux</h1>
+<p>Keyboard-driven tiling with Hyprland, one look everywhere, and a way back when an update breaks something.</p>
+<p class="buttons"><a class="button main" href="/docs/install.html">Install Veonar</a> <a class="button" href="/docs/first-steps.html">First steps</a></p>
+</section>
+
+<figure>
+<img src="/SCREENSHOT" alt="Veonar's desktop: tiled windows below the bar, in dark Gruvbox colors">
+</figure>
+
+<section class="points">
+<div>
+<h2>Keyboard first</h2>
+<p>Windows arrange themselves, and your most used apps are one key away. <kbd>Super</kbd> + <kbd>/</kbd> shows every shortcut.</p>
+</div>
+<div>
+<h2>A way back</h2>
+<p>Every update saves the system first. If something breaks, start the older one from the boot menu, and <a href="/docs/updates.html">keep it if you like</a>.</p>
+</div>
+<div>
+<h2>One look</h2>
+<p>Dark Gruvbox in the bar, the launcher, the terminal, the login screen and your apps. Nothing to set up.</p>
+</div>
+<div>
+<h2>Still Arch</h2>
+<p>Signed packages on top of Arch, upgraded with <code>pacman</code>. Nothing from the AUR, and <a href="/docs/make-it-yours.html">your own settings</a> stay yours.</p>
+</div>
+</section>
+
+<section>
+<h2>Already on Arch?</h2>
+<p>With btrfs and GRUB, one command adds Veonar. It shows each change to your settings and asks first.</p>
+<pre><code>curl -fsSL https://git.flouda.net/veonar/veonar/raw/branch/main/install.sh | bash</code></pre>
+<p>What it needs, and how to read it first: <a href="/docs/install.html#on-an-existing-arch-system">the installation guide</a>.</p>
+</section>
+
+<section>
+<h2>Is it for you?</h2>
+<p><strong>Yes</strong>, if you like the keyboard and tiled windows, and want defaults you can trust and build on.</p>
+<p><strong>No</strong>, if you want a minimal system to build up yourself, have old hardware, or prefer a traditional desktop.</p>
+<p>Veonar is young. It runs daily on a desktop and a laptop, and the <a href="https://git.flouda.net/veonar/veonar/src/branch/main/ROADMAP.md">roadmap</a> says what is planned and what doesn't work yet.</p>
+</section>
+</main>
+
+<footer>
+<a href="https://git.flouda.net/veonar/veonar">Source code</a>
+<a href="https://git.flouda.net/veonar/veonar/src/branch/main/ROADMAP.md">Roadmap</a>
+<a href="https://git.flouda.net/veonar/veonar/src/branch/main/keys/README.md">Signing key</a>
+<a href="https://git.flouda.net/veonar/veonar/src/branch/main/licenses/README.md">Licenses</a>
+</footer>
+</body>
+</html>

@@ -1,0 +1,68 @@
+/* Veonar's colors for mdBook, the same as in core/quickshell/Theme.qml */
+html[class] {
+    --bg: #282828;
+    --fg: #d4be98;
+    --sidebar-bg: #1d2021;
+    --sidebar-fg: #d4be98;
+    --sidebar-non-existant: #928374;
+    --sidebar-active: #a9b665;
+    --sidebar-spacer: #3c3836;
+    --sidebar-header-border-color: #a9b665;
+    --scrollbar: #504945;
+    --icons: #a89984;
+    --icons-hover: #ebdbb2;
+    --links: #a9b665;
+    --inline-code-color: #ebdbb2;
+    --theme-popup-bg: #1d2021;
+    --theme-popup-border: #504945;
+    --theme-hover: #3c3836;
+    --quote-bg: #32302f;
+    --quote-border: #504945;
+    --table-border-color: #3c3836;
+    --table-header-bg: #3c3836;
+    --table-alternate-bg: #2d2b2a;
+    --searchbar-border-color: #504945;
+    --searchbar-bg: #1d2021;
+    --searchbar-fg: #ebdbb2;
+    --searchbar-shadow-color: transparent;
+    --searchresults-header-fg: #a89984;
+    --searchresults-border-color: #504945;
+    --searchresults-li-bg: #1d2021;
+    --search-mark-bg: #d8a657;
+    --color-scheme: dark;
+}
+
+/* Only one look, so nothing to choose */
+#theme-toggle, #theme-list, #mdbook-theme-toggle, #mdbook-theme-list { display: none; }
+
+/* The name leads to the front page (site/build.py makes it a link) */
+.menu-title { font-size: 1.8rem; font-weight: bold; }
+.menu-title a, .menu-title a:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #ebdbb2;
+    text-decoration: none;
+}
+.menu-bar .source { padding: 0 10px; line-height: var(--menu-bar-height); color: var(--fg); text-decoration: none; }
+.menu-title a:hover, .menu-bar .source:hover { color: var(--links); }
+
+/* The list at the side is enough. On a phone it's hidden, so the arrows stay below the text */
+.nav-wide-wrapper { display: none !important; }
+@media (min-width: 621px) { .nav-wrapper { display: none !important; } }
+
+:focus-visible { outline: 2px solid var(--links); outline-offset: 2px; }
+#mdbook-searchbar:focus, #mdbook-searchbar.active {
+    outline: none;
+    border-color: var(--links);
+    box-shadow: none;
+}
+
+.content h1, .content h2, .content h3 { color: #ebdbb2; }
+.content pre > code { background: #1d2021; }
+.content table { margin: 0 0 1em; }
+/* Our tables often have no names for the columns */
+.content thead:not(:has(th:not(:empty))) { display: none; }
+/* Wide tables scroll by themselves on a phone, not the whole page */
+.content .table-wrapper { overflow-x: auto; }
+.content img { border-radius: 8px; }

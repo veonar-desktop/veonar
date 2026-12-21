@@ -59,6 +59,7 @@ from archinstall.lib.models.network import NetworkConfiguration, NicType
 from archinstall.lib.models.pacman import PacmanConfiguration
 from archinstall.lib.models.users import User
 from archinstall.lib.network.network_handler import install_network_config
+from archinstall.tui import components
 from archinstall.tui.components import tui
 from archinstall.tui.menu_item import MenuItem, MenuItemGroup
 from archinstall.tui.result import ResultType
@@ -86,6 +87,17 @@ def optional_groups() -> dict[str, str]:
 
 def has_nvidia_card() -> bool:
 	return any(p.read_text().strip() == '0x10de' for p in Path('/sys/bus/pci/devices').glob('*/vendor'))
+
+
+def veonar_colors() -> None:
+	"""Veonar's green and cream instead of the blue and white of archinstall's menus. Only the
+	look: if archinstall changes its styles, nothing breaks, and its own colors are back."""
+	green, dark, cream, line = '#a9b665', '#1d2021', '#ebdbb2', '#504945'
+	for part in vars(components).values():
+		if isinstance(part, type) and isinstance(vars(part).get('CSS'), str):
+			css = re.sub(r'background: blue;(\s+)color: white;', rf'background: {green};\1color: {dark};', part.CSS)
+			css = css.replace('solid blue', f'solid {green}').replace('color: white;', f'color: {cream};')
+			part.CSS = css + f'\nRule {{ color: {line}; }}\n'
 
 
 # ---- the disk: Veonar's fixed layout ------------------------------------------------
@@ -409,6 +421,7 @@ def main() -> int:
 		account=None,
 		groups=['nvidia'] if has_nvidia_card() and 'nvidia' in optional_groups() else [],
 	)
+	veonar_colors()
 	menu = VeonarMenu(choices)
 	if '--check' in sys.argv:
 		# Everything is loaded and the menu built: archinstall's library still fits

@@ -65,7 +65,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository.
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
 - [x] README: rewritten for the packages and the one-step ISO
 - [ ] Documentation for users and for developers, reviewed as a whole
-- [ ] veonar.io, showing the same documentation as `docs/`
+- [ ] veonar.io, showing the same documentation as `docs/`: written in `site/`, not online yet
 
 ## Known issues
 

@@ -7,6 +7,8 @@ Veonar is made for the keyboard, but you don't have to learn it all at once. Two
 
 `Super` is the key with the Windows logo.
 
+![The list of shortcuts, sorted by apps, windows, workspaces and more](images/cheatsheet.webp)
+
 **Caps Lock and Escape are swapped**, unless you said no when installing: Caps Lock is now Escape, and the key at the top left is Caps Lock. To change it, see [Keyboard](make-it-yours.md#keyboard).
 
 ## Windows
