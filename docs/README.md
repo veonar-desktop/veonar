@@ -14,6 +14,7 @@ New here? Read the first two pages, and look at the others when you need them.
 | [Firefox](firefox.md) | Profiles for work, private and more |
 | [Updates and snapshots](updates.md) | Upgrading, and going back when an update breaks something |
 | [When something goes wrong](problems.md) | What to do, sorted by what you see |
+| [Ask and take part](community.md) | The Matrix room for questions, problems and ideas, and its rules |
 
 ## Going further
 

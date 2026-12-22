@@ -239,7 +239,7 @@ A few errors are there on every computer, also when all is well. Look for those 
 
 The [Arch Wiki](https://wiki.archlinux.org/) explains most programs and devices, and applies to Veonar too: it is Arch below the desktop.
 
-When you ask somebody for help, tell them:
+You can ask in [Veonar's Matrix room](community.md). When you ask somebody for help, tell them:
 
 1. What you did, what you expected, and what happened instead
 2. Since when, and whether it was after an upgrade
