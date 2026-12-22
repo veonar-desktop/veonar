@@ -16,13 +16,14 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] A public Matrix room, to ask questions and report problems
 - [ ] A mirror on GitHub, for issues, forks and pull requests. Development stays on Veonar's own Forgejo
 - [ ] A contribution guide and issue templates: how to report a problem, what fits Veonar, and how a pull request gets in
+- [ ] Setups with several monitors work well
+- [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
+- [ ] Wallpaper picker in the launcher
 
 ### The desktop
 
 - [ ] Settings window for the shell: default apps such as the terminal, shortcuts, wallpaper, login screen and more. It writes to `~/.config/veonar/`, so updates and your own files keep working
 - [ ] Use the chosen terminal everywhere; some shortcuts and the update button still start kitty directly
-- [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
-- [ ] Wallpaper picker in the launcher
 - [ ] Snapshot manager: a window for `veonar-rollback`
 - [ ] Markdown editor: keep Apostrophe, or a lighter one? It brings 259 packages (576 MiB), mostly for `pandoc`
 - [ ] Neovim: update the pinned plugins regularly
@@ -35,7 +36,6 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] `install.sh` on a plain Arch: ask everything at the start, on one page. The settings questions still come one by one after the packages
 - [ ] You choose the default apps and optional groups, and whether you want snapshots, GRUB and the firewall
 - [ ] More choices for the disk: encryption, a second system next to Veonar, other layouts. The first public version supports only Veonar's own: the whole disk, btrfs, not encrypted
-- [ ] A new ISO automatically every month
 - [ ] A smaller ISO
 
 ### Packages and updates
@@ -102,6 +102,7 @@ Installing and updating Veonar with `pacman`, from its own signed repository. Th
 - [x] What needs a logged-in user (rootless containers, for example) is set up by itself at the first login
 - [x] The kernel is part of every snapshot: `/boot` is on btrfs, and GRUB on the EFI partition at `/efi`
 - [x] ISO built on the server, with checksum and signature, and tested before it's published
+- [x] A new ISO automatically every month
 
 ### The desktop and the documentation
 
