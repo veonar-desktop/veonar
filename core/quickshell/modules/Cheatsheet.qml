@@ -59,6 +59,19 @@ PanelWindow {
     }
     function close() { visible = false }
 
+    // Opens once, at the first login: a file in ~/.local/state/veonar remembers it was shown.
+    // A reload of the shell finds the file and leaves the cheatsheet closed.
+    Process {
+        id: firstLoginProc
+        running: true
+        command: ["sh", "-c", `
+            f="\${XDG_STATE_HOME:-$HOME/.local/state}/veonar/cheatsheet-shown"
+            [ -e "$f" ] && exit 1
+            mkdir -p "\${f%/*}" && touch "$f"
+        `]
+        onExited: code => { if (code === 0) root.open() }
+    }
+
     function set(property, id, value) { root[property] = Object.assign({}, root[property], { [id]: value }) }
 
     // `read` turns the output into rows, or throws a text to show

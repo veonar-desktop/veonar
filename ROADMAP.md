@@ -24,7 +24,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] Snapshot manager: a window for `veonar-rollback`
 - [ ] Markdown editor: keep Apostrophe, or a lighter one? It brings 259 packages (576 MiB), mostly for `pandoc`
 - [ ] Neovim: update the pinned plugins regularly
-- [ ] Show the cheatsheet at the first login
+- [x] Show the cheatsheet at the first login
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile
 - [ ] Documentation for users and for developers, reviewed as a whole
 

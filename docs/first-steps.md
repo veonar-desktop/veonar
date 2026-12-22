@@ -2,7 +2,7 @@
 
 Veonar is made for the keyboard, but you don't have to learn it all at once. Two shortcuts are enough for the first day:
 
-- **`Super` + `/`** shows every shortcut. Type to search, `Esc` closes it.
+- **`Super` + `/`** shows every shortcut. It opens by itself at your first login. Type to search, `Esc` closes it.
 - **`Super` + `D`** opens the launcher, to start any app.
 
 `Super` is the key with the Windows logo.
