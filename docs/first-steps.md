@@ -98,7 +98,7 @@ Notifications appear at the top right and go away after a few seconds. They stay
 
 For a new Bluetooth device, make it visible, then choose "Add a device". If it asks for a code, like some keyboards, see [Bluetooth](problems.md#bluetooth).
 
-The chain next to a saved device does the same as `T`: when it's green, the device connects by itself as soon as it's turned on. New devices start that way.
+The chain next to a saved device does the same as `T`: when it's green, the device connects by itself as soon as it's turned on. New devices start that way. Without it, the device is blocked while it's disconnected, until you choose it in the panel.
 
 "Edit connections" opens a window for the rest: a new VPN, a hidden network, or Wi-Fi with a user name, as in companies and universities. VPNs appear in the panel once there is one.
 

@@ -209,6 +209,8 @@ trust AA:BB:CC:DD:EE:FF
 connect AA:BB:CC:DD:EE:FF
 ```
 
+If `connect` fails for a device that only connects by hand, use the quick settings, or `unblock` it first.
+
 `scan on` lists the devices with their addresses; use the one of yours. `exit` leaves it.
 
 ## Find out more, or ask for help

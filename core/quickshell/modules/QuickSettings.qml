@@ -302,6 +302,7 @@ PanelWindow {
         if (device.bonded && device.connected) {
             device.disconnect()
         } else if (device.bonded) {
+            if (device.blocked) device.blocked = false    // see "only by hand" below
             device.connect()
         } else if (!pairing) {
             pairing = device
@@ -328,9 +329,43 @@ PanelWindow {
     }
     Timer { id: pairingEnd; interval: 1500; onTriggered: root.finishPairing() }
 
-    // BlueZ only lets trusted devices connect by themselves. The others wait until they're chosen here.
+    // Trusted devices may connect by themselves, the others "only by hand".
     function toggleTrust(row) {
-        if (row?.kind === "device" && row.obj.bonded) row.obj.trusted = !row.obj.trusted
+        if (row?.kind !== "device" || !row.obj.bonded) return
+        const trust = !row.obj.trusted
+        if (trust && row.obj.blocked) row.obj.blocked = false
+        row.obj.trusted = trust
+    }
+
+    // BlueZ refuses only some of what comes from a device that isn't trusted: a speaker still
+    // got through. So a saved device without trust is blocked while it's disconnected, and
+    // useDevice() unblocks it. Also with the panel closed, and after a restart.
+    Variants {
+        model: Bluetooth.devices.values
+
+        Scope {
+            id: watched
+            required property var modelData
+
+            Connections {
+                target: watched.modelData
+                function onStateChanged() { check.restart() }
+                function onTrustedChanged() { check.restart() }
+                function onBondedChanged() { check.restart() }
+            }
+            // Not right away: when the shell starts, a device's properties arrive one by one, and
+            // one that is trusted must not be blocked in between.
+            Timer {
+                id: check
+                interval: 1000
+                running: true
+                onTriggered: {
+                    const d = watched.modelData
+                    if (d && d.bonded && !d.trusted && !d.blocked && d !== root.pairing
+                            && d.state === BluetoothDeviceState.Disconnected) d.blocked = true
+                }
+            }
+        }
     }
 
     function finishPairing() {
