@@ -25,6 +25,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] Settings window for the shell: default apps such as the terminal, shortcuts, wallpaper, login screen and more. It writes to `~/.config/veonar/`, so updates and your own files keep working
 - [ ] Use the chosen terminal everywhere; some shortcuts and the update button still start kitty directly
 - [ ] Snapshot manager: a window for `veonar-rollback`
+- [ ] Firewall window: turn it on or off, see what's allowed in, and allow something like SSH without a terminal. Before that, `ufw-manager`, which does it in the terminal, as a package
 - [ ] Markdown editor: keep Apostrophe, or a lighter one? It brings 259 packages (576 MiB), mostly for `pandoc`
 - [ ] Neovim: update the pinned plugins regularly
 - [x] Show the cheatsheet at the first login
@@ -56,7 +57,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 | No AUR | Official packages first, then Flathub, then Veonar's own repository |
 | No graphical installer | One good one in the terminal is enough |
 | No automatic lock or suspend | You decide when |
-| No night light, no firewall panel, no upgrade window | Not needed, or done well by existing tools |
+| No night light, no upgrade window | Not needed, or done well by existing tools |
 | `polkit-gnome`, `hyprshot`, `pavucontrol` stay | They work; Veonar only builds what is missing |
 | Two ways to run it | Packages for users; links into this folder for developing, so a saved change is live at once |
 
