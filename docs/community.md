@@ -24,7 +24,7 @@ Whoever ignores the rules can be removed. To report something privately, write t
 
 ## Change something
 
-[Taking part](../CONTRIBUTING.md) says what fits Veonar, and how a change gets in.
+Problems and ideas can also go [to GitHub](https://github.com/veonar-desktop/veonar/issues/new/choose), where they don't get lost in the conversation. [Taking part](../CONTRIBUTING.md) says what fits Veonar, and how a change gets in.
 
 ## Ask for help
 

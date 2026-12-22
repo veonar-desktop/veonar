@@ -2,14 +2,12 @@
 
 Reports, ideas and changes are welcome. This page says how each one gets in.
 
-> The mirror on GitHub isn't open yet. Until then, use [Veonar's Matrix room](docs/community.md) for everything here.
-
 | You have | Go to |
 |---|---|
 | A question | [The Matrix room](docs/community.md) |
-| A problem | [When something goes wrong](docs/problems.md) first, then an issue on GitHub |
-| An idea | An issue on GitHub, or the room |
-| A change | A pull request on GitHub |
+| A problem | [When something goes wrong](docs/problems.md) first, then [an issue on GitHub](https://github.com/veonar-desktop/veonar/issues/new/choose) |
+| An idea | [An issue on GitHub](https://github.com/veonar-desktop/veonar/issues/new/choose), or the room |
+| A change | A pull request on GitHub: [how to make one](#make-a-change) |
 | A security problem | Not in public: write to `@flouda:matrix.org` on Matrix |
 
 The [rules of the room](docs/community.md#the-rules) apply everywhere.
@@ -36,7 +34,7 @@ Veonar is [opinionated](README.md#principles): it chooses one good way instead o
 
 ## Make a change
 
-1. Fork the repository on GitHub, and get your fork.
+1. Fork [the repository on GitHub](https://github.com/veonar-desktop/veonar), and get your fork.
 2. Try your change on your own desktop: [Working on Veonar](docs/development.md) explains `veonar-dev`, and what it doesn't cover. Changes to the installer or the ISO belong in [a virtual machine](docs/vm-test.md).
 3. Keep it to one topic, and write like the files around it: short comments that say why, and simple words.
 4. Change the documentation too, if something works differently afterwards.
@@ -47,7 +45,7 @@ Only send what you understand and have tried yourself, whatever tools you wrote 
 
 ## What happens then
 
-1. **Automatic checks** look for mistakes in scripts, Lua, QML, the package lists and the links. For your first pull request, they start once a maintainer allows it. To run them yourself on Arch:
+1. **Automatic checks** look for mistakes in scripts, Lua, QML, the package lists and the links. They start once a maintainer allows it. To run them yourself on Arch:
 
    ```bash
    sudo pacman -S --needed diffutils lua mdbook qt6-declarative shellcheck
