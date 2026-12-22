@@ -14,6 +14,8 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 ### Before the announcement
 
 - [ ] A public Matrix room, to ask questions and report problems
+- [ ] A mirror on GitHub, for issues, forks and pull requests. Development stays on Veonar's own Forgejo
+- [ ] A contribution guide and issue templates: how to report a problem, what fits Veonar, and how a pull request gets in
 
 ### The desktop
 
