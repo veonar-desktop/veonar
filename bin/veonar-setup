@@ -313,7 +313,7 @@ separate_subvolume() {
 
     if sudo test -d "$dir"; then sudo btrfs subvolume delete "$dir" >/dev/null; fi
     sudo mkdir -p "$dir"
-    if ! grep -qE "[[:space:]]$dir[[:space:]]" /etc/fstab; then
+    if ! grep -qE "[[:space:]]${dir}[[:space:]]" /etc/fstab; then
         backup /etc/fstab
         printf 'UUID=%s  %s  btrfs  %s,subvol=/%s  0 0\n' "$uuid" "$dir" "$opts" "$subvol" \
             | sudo tee -a /etc/fstab >/dev/null
