@@ -26,6 +26,9 @@ ShellRoot {
     // Shortcut cheatsheet, toggled via `qs ipc call cheatsheet toggle` (SUPER+/).
     Cheatsheet {}
 
+    // Quick settings: Wi-Fi, VPN, Bluetooth, power; `qs ipc call quicksettings toggle` (SUPER+N).
+    QuickSettings {}
+
     // Firefox profile manager, opened via `qs ipc call firefox open`.
     FirefoxProfiles {}
 

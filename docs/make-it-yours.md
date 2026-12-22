@@ -89,6 +89,8 @@ Add them in `setup`, with `m.bind`. `desc` is the name in the cheatsheet (`Super
 
 ### Starting with the desktop
 
+Programs with a file in `/etc/xdg/autostart` start by themselves once they are installed, for example `network-manager-applet`, if you'd like NetworkManager's own icon next to Veonar's quick settings. For all others:
+
 `autostart` runs once after you log in. In the example, Element opens on workspace 5; `silent` means that you stay where you are.
 
 ## Keyboard
@@ -116,7 +118,7 @@ Changes apply when you save. Only keep the lines you change, so that you still g
 {
     "bar": {
         "height": 36,
-        "right": ["volume", "updates", "battery", "clock", "tray", "logout"]
+        "right": ["volume", "updates", "network", "battery", "clock", "tray", "logout"]
     },
     "fontSize": 14,
     "clock": "ddd dd MMM  HH:mm",

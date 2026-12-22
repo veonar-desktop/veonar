@@ -17,7 +17,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] A mirror on GitHub, for issues, forks and pull requests. Development stays on Veonar's own Forgejo
 - [ ] A contribution guide and issue templates: how to report a problem, what fits Veonar, and how a pull request gets in
 - [ ] Setups with several monitors work well
-- [ ] Quick settings: one panel for Wi-Fi, Bluetooth and power profiles
+- [ ] Quick settings: one panel for Wi-Fi, VPN, Bluetooth and power profiles. Written, still to be tested
 - [ ] Wallpaper picker in the launcher
 
 ### The desktop

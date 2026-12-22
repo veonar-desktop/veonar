@@ -251,6 +251,7 @@ m.binds {
   { "SUPER + W",              "exec", app.browser,                           desc = "Browser" },
   { "SUPER + SHIFT + W",      "exec", app.browser .. " --private-window",    desc = "Private browser window" },
   { "SUPER + period",         "exec", "qs ipc call launcher emoji",          desc = "Emoji" },
+  { "SUPER + N",              "exec", "qs ipc call quicksettings toggle",    desc = "Quick settings: Wi-Fi, VPN, Bluetooth, power" },
 }
 
 m.binds {

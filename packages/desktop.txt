@@ -42,7 +42,7 @@ wireplumber
 
 # --- network, bluetooth, power ---
 networkmanager
-network-manager-applet  # chooses the Wi-Fi network, until the shell can
+nm-connection-editor  # what the quick settings can't do: new VPNs, Wi-Fi with a user name
 bluez
 bluez-utils
 upower  # battery in the bar

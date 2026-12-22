@@ -75,13 +75,32 @@ Items that don't apply to your computer hide by themselves, like the battery on 
 | Volume | Scroll to change it, click for the sound settings |
 | Brightness | Scroll to change it |
 | Updates | How many there are. Click to upgrade |
+| Network and Bluetooth icons | Click for the [quick settings](#quick-settings) |
 | Battery | Click to change the power profile |
-| Network icon | Click to choose a Wi-Fi network |
 | Last item on the right | Lock, log out, restart, shut down |
 
 It also shows the use of the processor, memory and Nvidia card, the temperature, and running containers.
 
 Notifications appear at the top right and go away after a few seconds. They stay while the mouse is on them.
+
+## Quick settings
+
+`Super` + `N`, or a click on the network and Bluetooth icons in the bar, opens Wi-Fi, VPN, Bluetooth and the power profile in one panel.
+
+| Keys | |
+|---|---|
+| `J` `K` or `↓` `↑` | Move |
+| `Enter` | Connect or disconnect, turn on or off |
+| `←` `→` | Choose the power profile |
+| `T` | Bluetooth device: connect by itself, or only when you choose it |
+| `Delete`, twice | Forget a network or device. With the mouse: right-click twice |
+| `Esc` | Close |
+
+For a new Bluetooth device, make it visible, then choose "Add a device". If it asks for a code, like some keyboards, see [Bluetooth](problems.md#bluetooth).
+
+The chain next to a saved device does the same as `T`: when it's green, the device connects by itself as soon as it's turned on. New devices start that way.
+
+"Edit connections" opens a window for the rest: a new VPN, a hidden network, or Wi-Fi with a user name, as in companies and universities. VPNs appear in the panel once there is one.
 
 ## Screenshots
 

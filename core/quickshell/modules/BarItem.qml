@@ -13,7 +13,7 @@ Loader {
     readonly property var items: ({
         launcher: launcher, workspaces: workspaces, cpu: cpu, memory: memory, vram: vram,
         temperature: temperature, volume: volume, brightness: brightness, updates: updates,
-        containers: containers, battery: battery, clock: clock, tray: tray, logout: logout
+        containers: containers, network: network, battery: battery, clock: clock, tray: tray, logout: logout
     })
 
     sourceComponent: items[modelData] ?? null
@@ -29,6 +29,7 @@ Loader {
     Component { id: brightness;  Brightness {} }
     Component { id: updates;     Updates {} }
     Component { id: containers;  Containers {} }
+    Component { id: network;     QuickSettingsPill {} }
     Component { id: battery;     Battery {} }
     Component { id: clock;       Clock {} }
     Component { id: tray;        Tray {} }

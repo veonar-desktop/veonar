@@ -8,7 +8,7 @@
 # are groups: veonar-setup add
 
 pkgname=veonar
-pkgver=1
+pkgver=2
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland with a shell of its own, in Gruvbox colors"
 arch=('any')
@@ -17,7 +17,7 @@ license=('GPL-3.0-or-later')
 depends=(
     'veonar-artwork' 'veonar-conf' 'veonar-core' 'veonar-keyring' 'veonar-theme'
     # What veonar-core doesn't start itself, but a desktop needs
-    'bluez' 'bluez-utils' 'gnome-keyring' 'network-manager-applet' 'networkmanager'
+    'bluez' 'bluez-utils' 'gnome-keyring' 'networkmanager' 'nm-connection-editor'
     'pipewire' 'pipewire-alsa' 'pipewire-pulse' 'power-profiles-daemon' 'sudo'
     'noto-fonts' 'noto-fonts-emoji' 'ttf-fira-code')
 makedepends=('git')

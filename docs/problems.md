@@ -158,7 +158,7 @@ Did you delete or overwrite a file? [Get it back](updates.md#get-a-file-back) fr
 
 ### Network
 
-Click the network icon in the bar. If there is none, or no Wi-Fi network appears, look at the devices in a terminal:
+Open the quick settings with `Super` + `N`. If no Wi-Fi network appears there, look at the devices in a terminal:
 
 ```bash
 nmcli device
@@ -167,7 +167,7 @@ nmcli device
 | It says | Do this |
 |---|---|
 | `connected` | The network works. The problem is in the router, or the website |
-| `disconnected` | Choose a network with `nmtui`, "Activate a connection" |
+| `disconnected` | Choose a network in the quick settings, or in a terminal with `nmtui`, "Activate a connection" |
 | `unavailable`, for Wi-Fi | Turn it on with `nmcli radio wifi on`. Look for a switch or key for flight mode, too |
 | No Wi-Fi device in the list | The driver or its firmware is missing. Use a cable, or share your phone's connection over USB, and [find out more](#find-out-more-or-ask-for-help) |
 
@@ -197,7 +197,9 @@ rfkill
 systemctl status bluetooth
 ```
 
-`rfkill unblock bluetooth` unblocks it. To connect a device, make it visible first, then start `bluetoothctl` and type:
+`rfkill unblock bluetooth` unblocks it. To connect a device, make it visible first, then press `Super` + `N` and choose "Add a device".
+
+The quick settings can't show or ask for a code, which some keyboards and phones need. For those, start `bluetoothctl` and type:
 
 ```
 power on
