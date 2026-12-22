@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=14
+pkgver=15
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -29,7 +29,7 @@ depends=(
 makedepends=('git')
 checkdepends=('greetd' 'lua' 'python')
 # The default apps can be removed or replaced: ~/.config/veonar/hypr.lua
-optdepends=('kitty: default terminal, and the window for upgrades'
+optdepends=('kitty: default terminal'
             'tmux: the terminal on ALT + S'
             'nemo: default file manager'
             'firefox: default browser, with profiles'
@@ -93,7 +93,7 @@ package() {
 
     # Hyprland. It has no settings for the whole system, so every user has a small file that
     # loads these. New users get it from /etc/skel, others with: veonar-setup home
-    for f in config lib actions keyboard personal-example; do
+    for f in config lib actions keyboard settings terminal personal-example; do
         install -Dm644 -t "$share/hypr" "core/hypr/$f.lua"
     done
     install -Dm644 -t "$pkgdir/etc/skel/.config/hypr" skel/.config/hypr/hyprland.lua
@@ -126,6 +126,9 @@ package() {
     # Firefox: the default profile, Veonar's look, and the launcher entry
     install -Dm644 -t "$share/firefox" core/firefox/*.{json,css}
     install -Dm644 -t "$share/xdg/applications" core/firefox/firefox.desktop
+
+    # The settings window in the launcher
+    install -Dm644 -t "$pkgdir/usr/share/applications" core/settings/veonar-settings.desktop
 
     # For veonar-dev, when the repository it linked to is gone
     install -Dm644 -t "$share" install/links.txt

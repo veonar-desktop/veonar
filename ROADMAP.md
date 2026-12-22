@@ -18,12 +18,11 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] A contribution guide and issue templates: how to report a problem, what fits Veonar, and how a pull request gets in
 - [ ] Setups with several monitors work well
 - [ ] Quick settings: one panel for Wi-Fi, VPN, Bluetooth and power profiles. Works on the desktop, still to be tested on a laptop
-- [ ] Wallpaper picker in the launcher
+- [ ] Settings window with a wallpaper picker, `Super` + `,`: also colors, bar, default apps, key repeat and pointer. Works on the desktop, still to be tested on a laptop
 
 ### The desktop
 
-- [ ] Settings window for the shell: default apps such as the terminal, shortcuts, wallpaper, login screen and more. It writes to `~/.config/veonar/`, so updates and your own files keep working
-- [ ] Use the chosen terminal everywhere; some shortcuts and the update button still start kitty directly
+- [ ] More pages for the settings window: monitors, shortcuts, login screen, keyboard layout
 - [ ] Quick settings: pair Bluetooth devices that need a code, like many keyboards. Until then, `bluetoothctl` does it ([how](docs/problems.md#bluetooth))
 - [ ] Snapshot manager: a window for `veonar-rollback`
 - [ ] Firewall window: turn it on or off, see what's allowed in, and allow something like SSH without a terminal. Before that, `ufw-manager`, which does it in the terminal, as a package

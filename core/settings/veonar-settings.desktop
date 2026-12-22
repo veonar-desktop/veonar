@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Wallpaper, colors, bar, apps, keyboard and mouse
+Keywords=Preferences;Configuration;Wallpaper;Background;Theme;
+Icon=preferences-system
+Exec=qs ipc call settings open
+Categories=Settings;

@@ -168,6 +168,7 @@ PanelWindow {
 
         add("title", "power-title", { text: "Power" })
         add("power", "power")
+        add("button", "settings", { text: "All settings" })
         return result
     }
 
@@ -212,6 +213,9 @@ PanelWindow {
             allNetworks = true
         } else if (row.key === "add") {
             addDevice = true
+        } else if (row.key === "settings") {
+            Quickshell.execDetached(["qs", "ipc", "call", "settings", "open"])
+            close()
         } else if (row.key === "edit") {
             editConnections([])
         } else if (row.kind === "network") {
@@ -433,7 +437,7 @@ PanelWindow {
         if (row.key === "vpn" || row.kind === "vpn") return glyph(0xf0582)
         if (row.key === "bluetooth") return glyph(adapter?.enabled ? 0xf00af : 0xf00b2)
         if (row.key === "power-title") return glyph(0xf04c5)
-        if (row.key === "edit") return glyph(0xf0493)
+        if (row.key === "edit" || row.key === "settings") return glyph(0xf0493)
         if (row.kind === "button") return glyph(0xf0415)
         if (row.kind === "network" && o)
             return glyph([0xf091f, 0xf0922, 0xf0925, 0xf0928][Math.min(3, Math.floor(o.signalStrength * 4))])

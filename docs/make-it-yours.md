@@ -1,5 +1,22 @@
 # Make it yours
 
+## The settings window
+
+`Super` + `,` opens it, and so does **Settings** in the launcher. Every change applies at once, and "Reset" brings back Veonar's default.
+
+| Page | |
+|---|---|
+| Look | Wallpaper, accent color, size of text and icons |
+| Bar | Its items and their order, height, clock |
+| Apps | Terminal, browser and files for the shortcuts, and the apps on the magic workspaces |
+| Input | Key repeat, pointer speed, scrolling |
+
+It saves into `~/.config/veonar/settings.json`. Delete that file to undo everything.
+
+For more than that, there are files to write by hand. The window never changes them, and **they win over it**: what one of them sets is marked in the window and can't be changed there.
+
+## Files
+
 Your own settings live in one folder, `~/.config/veonar/`. Veonar loads its defaults first and your settings after them, so yours win. Updates never touch this folder.
 
 All of it is optional. Without any file, you have Veonar's defaults:
@@ -8,7 +25,7 @@ All of it is optional. Without any file, you have Veonar's defaults:
 |---|---|
 | [`hypr.lua`](#desktop) | Monitors, shortcuts, default apps, magic workspaces, what starts with the desktop |
 | [`shell.json`](#bar) | The bar: what it shows, size, clock, colors |
-| [`wallpaper`](#wallpaper) | Your wallpaper |
+| [`wallpaper`](#wallpaper) | Your wallpaper, instead of the one chosen in the window |
 | [`zshrc`, `kitty.conf`, `tmux.conf`, `nvim.lua`](#terminal) | The programs in the terminal |
 
 If you break something, delete the file or rename it, and the defaults are back.
@@ -59,7 +76,7 @@ return {
 
 ### Apps
 
-`apps` sets what the shortcuts start: `terminal`, `fileManager` and `browser`. Install the program first. A few places still open kitty whatever you choose, such as the upgrade.
+`apps` sets what the shortcuts start: `terminal`, `fileManager` and `browser`. Install the program first. The terminal is also used for upgrades and for tmux on `Alt` + `S`. That works best with kitty, foot, Alacritty, Ghostty and WezTerm; others may open in the wrong place.
 
 Which app opens a file or a link is a separate setting. For example, PDFs in LibreOffice instead of Firefox:
 
@@ -132,7 +149,9 @@ Changes apply when you save. Only keep the lines you change, so that you still g
 
 ## Wallpaper
 
-Put a picture at `~/.config/veonar/wallpaper`, without an ending like `.jpg`:
+Choose one in the [settings window](#the-settings-window). It shows the PNG and JPEG pictures in `~/Pictures`, or in another folder of yours.
+
+Or put a picture at `~/.config/veonar/wallpaper`, without an ending like `.jpg`. This one wins:
 
 ```bash
 cp ~/Pictures/mountains.jpg ~/.config/veonar/wallpaper

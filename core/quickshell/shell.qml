@@ -29,6 +29,9 @@ ShellRoot {
     // Quick settings: Wi-Fi, VPN, Bluetooth, power; `qs ipc call quicksettings toggle` (SUPER+N).
     QuickSettings {}
 
+    // The settings window, `qs ipc call settings open` (SUPER+,).
+    SettingsWindow {}
+
     // Firefox profile manager, opened via `qs ipc call firefox open`.
     FirefoxProfiles {}
 

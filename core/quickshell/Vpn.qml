@@ -21,7 +21,7 @@ Singleton {
         error = ""
         if (needsPassword === vpn.uuid && !vpn.active) {
             needsPassword = ""
-            Quickshell.execDetached(["kitty", "--class", "kitty-float", "nmcli", "--ask", "connection", "up", "uuid", vpn.uuid])
+            Quickshell.execDetached(["sh", "-c", Settings.floatTerminal + "nmcli --ask connection up uuid " + vpn.uuid])
             return
         }
         needsPassword = ""

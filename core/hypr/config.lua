@@ -1,5 +1,6 @@
 -- config.lua — Veonar's defaults, the same for everyone.
--- Your own settings go into ~/.config/veonar/hypr.lua (see personal-example.lua).
+-- Your own settings go into ~/.config/veonar/hypr.lua (see personal-example.lua). They win over
+-- what was chosen in the settings window (settings.lua), which wins over the values here.
 -- Pure data: apps, monitors, input, appearance, binds, rules, autostart.
 -- Logic lives in lib.lua (the DSL) and actions.lua (functions for binds).
 --
@@ -11,6 +12,8 @@
 
 local m       = require("lib")
 local actions = require("actions")
+local chosen  = require("settings")
+local in_terminal = require("terminal")
 
 -- Personal settings, if there are any. Hyprland's require() also reloads when the file
 -- changes; if it has an error, Hyprland shows that and returns an empty table.
@@ -45,7 +48,18 @@ local app = {
   fileManager = "nemo",
   browser     = "veonar-firefox open",  -- the default profile, see docs/firefox.md
 }
-for name, cmd in pairs(personal.apps or {}) do app[name] = cmd end
+local by_hand = {}   -- what hypr.lua decides, for the settings window
+for name, cmd in pairs(app) do app[name] = chosen.text("apps", name, cmd) end
+for name, cmd in pairs(personal.apps or {}) do
+  app[name] = cmd
+  by_hand["apps." .. name] = true
+end
+
+-- Chromium and its relatives have another word for it than Firefox
+local private_window = " --private-window"
+for _, name in ipairs({ "chromium", "chrome", "brave", "vivaldi" }) do
+  if app.browser:find(name, 1, true) then private_window = " --incognito" end
+end
 
 -- Apps waiting on the magic workspaces, ALT + 1..4. Started with the desktop.
 local magic = {
@@ -56,7 +70,16 @@ local magic = {
 }
 -- What the cheatsheet calls them.
 local magic_names = { "browser", "Markdown editor", "text editor", "files" }
-for i, cmd in pairs(personal.magic or {}) do   -- false leaves one empty
+local own_magic = {}   -- false leaves one empty
+for i = 1, 4 do
+  own_magic[i] = chosen.text("magic", tostring(i), nil)
+  if chosen.switch("magic", tostring(i), true) == false then own_magic[i] = false end
+end
+for i, cmd in pairs(personal.magic or {}) do
+  own_magic[i] = cmd
+  by_hand["magic." .. i] = true
+end
+for i, cmd in pairs(own_magic) do
   magic[i] = cmd
   magic_names[i] = cmd and cmd:gsub("^uwsm app %-%- ", ""):match("^%S+") or "empty"
   magic_names[i] = magic_names[i]:match("[^/]+$") or magic_names[i]
@@ -76,16 +99,22 @@ m.monitors {
 --==============================================================================
 -- The layout is a system setting, shared with the login screen: see keyboard.lua.
 local keyboard = require("keyboard")
+local input = {
+  repeatDelay   = chosen.number("input", "repeatDelay", 200, 100, 1000),
+  repeatRate    = chosen.number("input", "repeatRate", 70, 1, 200),
+  mouseSpeed    = chosen.number("input", "mouseSpeed", 0, -1, 1),
+  naturalScroll = chosen.switch("input", "naturalScroll", true),
+}
 hl.config {
   input = {
     kb_layout    = keyboard.kb_layout,
     kb_variant   = keyboard.kb_variant,
     kb_options   = keyboard.kb_options,
-    repeat_delay = 200,
-    repeat_rate  = 70,
+    repeat_delay = input.repeatDelay,
+    repeat_rate  = input.repeatRate,
     follow_mouse = 1,
-    sensitivity  = 0,
-    touchpad     = { natural_scroll = true },
+    sensitivity  = input.mouseSpeed,
+    touchpad     = { natural_scroll = input.naturalScroll },
   },
   cursor = {
     no_hardware_cursors = true,
@@ -95,13 +124,15 @@ hl.config {
 --==============================================================================
 -- 5. Appearance
 --==============================================================================
+-- The accent color of the settings window also colors the active window's border
+local accent = chosen.text("colors", "green", ""):match("^#(%x%x%x%x%x%x)$")
 hl.config {
   general = {
     gaps_in                = 5,
     gaps_out               = {top=4, right=12, bottom=12, left=12},
     border_size            = 2,
     col = {
-      active_border   = "rgba(98971aff)",
+      active_border   = "rgba(" .. (accent or "98971a") .. "ff)",
       inactive_border = "rgba(595959aa)",
     },
     resize_on_border       = false,
@@ -203,10 +234,10 @@ m.workspace_rules(ws_rules)
 m.window_rules {
   -- floats
   { match = { class = "virt-manager" },        float = true },
-  { match = { class = "^(kitty-float)$" },      float = true },
+  { match = { class = "^(io\\.veonar\\.)?(kitty-float)$" },      float = true },
   { match = { class = "^(qalculate-gtk)$" },    float = true },
   { match = { class = "^(screenkey)$" },        float = true },
-  { match = { class = "^(org\\.quickshell)$", title = "^(Firefox profiles)$" }, float = true },
+  { match = { class = "^(org\\.quickshell)$", title = "^(Firefox profiles|Settings)$" }, float = true },
 
   -- suppress maximize from everything
   { match = { class = ".*" },                   suppress_event = "maximize" },
@@ -219,10 +250,10 @@ m.window_rules {
 
   -- app -> special/real workspace placement.
   -- `silent` is NOT a rule field — it rides inside the workspace value string.
-  { match = { class = "^(kitty-magicterm)$" },  workspace = "special:magicterm silent" },
+  { match = { class = "^(io\\.veonar\\.)?(kitty-magicterm)$" },  workspace = "special:magicterm silent" },
   { match = { class = "^(org.gnome.gitlab.somas.Apostrophe)$" }, workspace = "special:magic2 silent" },
   { match = { class = "^(org.gnome.TextEditor)$" }, workspace = "special:magic3 silent" },
-  { match = { class = "^(kitty-system-upgrade)$" }, workspace = "1" },
+  { match = { class = "^(io\\.veonar\\.)?(kitty-system-upgrade)$" }, workspace = "1" },
 
   { match = { class = "FreeCAD" },               no_focus = true },
 
@@ -246,10 +277,10 @@ m.binds {
   { "SUPER + slash",          "exec", "qs ipc call cheatsheet toggle",       desc = "Show this cheatsheet" },
   { "SUPER + D",              "exec", "qs ipc call launcher toggle",         desc = "Launcher: apps, clipboard, emoji" },
   { "SUPER + RETURN",         "exec", app.terminal,                          desc = "Terminal" },
-  { "SUPER + SHIFT + RETURN", "exec", app.terminal .. " --class kitty-float", desc = "Floating terminal" },
+  { "SUPER + SHIFT + RETURN", "exec", in_terminal(app.terminal, "kitty-float"), desc = "Floating terminal" },
   { "SUPER + E",              "exec", app.fileManager,                       desc = "Files" },
   { "SUPER + W",              "exec", app.browser,                           desc = "Browser" },
-  { "SUPER + SHIFT + W",      "exec", app.browser .. " --private-window",    desc = "Private browser window" },
+  { "SUPER + SHIFT + W",      "exec", app.browser .. private_window,         desc = "Private browser window" },
   { "SUPER + period",         "exec", "qs ipc call launcher emoji",          desc = "Emoji" },
   { "SUPER + N",              "exec", "qs ipc call quicksettings toggle",    desc = "Quick settings: Wi-Fi, VPN, Bluetooth, power" },
 }
@@ -330,10 +361,11 @@ m.bind { "ALT + SHIFT + S", "win_to_special", "magicterm", group = "Magic worksp
 -- 8e. Session / utilities ----------------------------------------------------
 m.binds {
   group = "System",
+  { "SUPER + comma",  "exec", "qs ipc call settings toggle", desc = "Settings" },
   { "CTRL + ALT + L", "exec", "qs ipc call lock activate", desc = "Lock" },
   { "CTRL + ALT + Q", "exec", "qs ipc call logout toggle", desc = "Log out, restart, shut down" },
   { "CTRL + ALT + U", "exec",
-    "kitty --class kitty-system-upgrade --detach veonar-upgrade", desc = "Upgrade the system" },
+    in_terminal(app.terminal, "kitty-system-upgrade", "veonar-upgrade"), desc = "Upgrade the system" },
   { "CTRL + ALT + R", "exec", "pkill qs ; hyprctl dispatch 'hl.exec_cmd(\"qs\")'", desc = "Restart the bar and shell" },
 }
 
@@ -365,7 +397,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("uwsm app -- dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
   hl.exec_cmd("uwsm app -- /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1")
 
-  hl.exec_cmd("uwsm app -- kitty --class kitty-magicterm tmux")
+  hl.exec_cmd("uwsm app -- " .. in_terminal(app.terminal, "kitty-magicterm", "tmux"))
   for i = 1, 4 do
     local bin = magic[i] and magic[i]:match("^uwsm app %-%- ([%w%-_.]+)")
     local found = bin and io.open("/usr/bin/" .. bin)
@@ -399,6 +431,17 @@ if personal.autostart then
   hl.on("hyprland.start", function() personal.autostart(app) end)
 end
 if personal.setup then personal.setup(m, app) end
+
+-- For the shell: what is in use now
+local magic_now = {}
+for i = 1, 4 do magic_now[i] = magic[i] or false end
+chosen.report {
+  apps = app, magic = magic_now, input = input, byHand = by_hand,
+  terminal = {
+    float   = in_terminal(app.terminal, "kitty-float", ""),
+    upgrade = in_terminal(app.terminal, "kitty-system-upgrade", "veonar-upgrade"),
+  },
+}
 
 -- expose app table for any other module that wants it
 return { apps = app }
