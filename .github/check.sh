@@ -10,7 +10,7 @@ part() { printf '\n==> %s\n' "$1"; }
 bad() { echo "  FAILED: $*" >&2; failed=1; }
 
 qmllint=$(command -v qmllint || echo /usr/lib/qt6/bin/qmllint)
-for tool in luac shellcheck mdbook python3 "$qmllint"; do
+for tool in diff luac shellcheck mdbook python3 "$qmllint"; do
     command -v "$tool" >/dev/null || { echo "missing: $tool (see CONTRIBUTING.md)" >&2; exit 1; }
 done
 

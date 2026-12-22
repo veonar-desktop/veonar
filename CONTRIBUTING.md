@@ -50,7 +50,7 @@ Only send what you understand and have tried yourself, whatever tools you wrote 
 1. **Automatic checks** look for mistakes in scripts, Lua, QML, the package lists and the links. For your first pull request, they start once a maintainer allows it. To run them yourself on Arch:
 
    ```bash
-   sudo pacman -S --needed lua mdbook qt6-declarative shellcheck
+   sudo pacman -S --needed diffutils lua mdbook qt6-declarative shellcheck
    .github/check.sh
    ```
 

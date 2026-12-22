@@ -22,7 +22,7 @@ jobs:
     container: archlinux:base
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git lua mdbook python qt6-declarative shellcheck
+        run: pacman -Syu --noconfirm --needed diffutils git lua mdbook python qt6-declarative shellcheck
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
         with:
           persist-credentials: false
