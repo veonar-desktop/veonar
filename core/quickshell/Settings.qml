@@ -18,10 +18,10 @@ Singleton {
 
     // names: see modules/BarItem.qml
     readonly property var allItems: ["launcher", "workspaces", "cpu", "memory", "vram", "temperature", "volume",
-        "brightness", "updates", "containers", "network", "battery", "clock", "tray", "logout"]
+        "brightness", "updates", "containers", "battery", "clock", "network", "tray", "logout"]
     readonly property var defaultLeft: ["launcher", "workspaces"]
     readonly property var defaultRight: ["cpu", "memory", "vram", "temperature", "volume", "brightness", "updates",
-        "containers", "network", "battery", "clock", "tray", "logout"]
+        "containers", "battery", "clock", "network", "tray", "logout"]
     readonly property string defaultClock: "dddd, MMMM dd, yyyy (HH:mm)"
 
     property var barLeft: defaultLeft

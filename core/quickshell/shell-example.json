@@ -10,7 +10,7 @@
         // battery on a desktop.
         "left": ["launcher", "workspaces"],
         "right": ["cpu", "memory", "vram", "temperature", "volume", "brightness", "updates",
-                  "containers", "network", "battery", "clock", "tray", "logout"],
+                  "containers", "battery", "clock", "network", "tray", "logout"],
         // the window title in the middle
         "title": true
     },

@@ -135,7 +135,7 @@ Changes apply when you save. Only keep the lines you change, so that you still g
 {
     "bar": {
         "height": 36,
-        "right": ["volume", "updates", "network", "battery", "clock", "tray", "logout"]
+        "right": ["volume", "updates", "battery", "clock", "network", "tray", "logout"]
     },
     "fontSize": 14,
     "clock": "ddd dd MMM  HH:mm",
