@@ -6,13 +6,16 @@ import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import "../"
 
-// Tray icons of running apps.
+// Tray icons of running apps. Hidden when there are none.
 //
 // Some only have a menu (e.g. the NetworkManager applet): activate() does nothing for them, so
 // a click opens the menu. It's a native Qt menu: shell.qml needs `//@ pragma UseQApplication`
 // for it, and its colors come from Qt's theme (QT_QPA_PLATFORMTHEME in core/hypr/config.lua).
 Rectangle {
     id: root
+
+    readonly property bool shown: SystemTray.items.values.length > 0   // read by BarItem.qml
+
     implicitHeight: Theme.barHeight - 6
     implicitWidth: trayRow.implicitWidth + 16
     radius: Theme.pillRadius
