@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions
+    url: https://veonar.io/docs/community.html
+    about: Ask in Veonar's Matrix room. Security problems go to a maintainer in private, not into an issue.
+  - name: When something goes wrong
+    url: https://veonar.io/docs/problems.html
+    about: Many problems have a solution here already.

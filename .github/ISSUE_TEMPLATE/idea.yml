@@ -1,0 +1,26 @@
+name: Idea
+description: Something that could be better, or is missing
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [What fits Veonar](https://git.flouda.net/veonar/veonar/src/branch/main/CONTRIBUTING.md#what-fits-veonar), and [what is planned already](https://veonar.io/docs/roadmap.html).
+  - type: textarea
+    id: need
+    attributes:
+      label: What is it for
+      description: What are you trying to do, and what is in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you make it?
+      options:
+        - label: I'd like to work on this myself

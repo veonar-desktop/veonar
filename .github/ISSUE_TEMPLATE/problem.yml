@@ -1,0 +1,39 @@
+name: Problem
+description: Something doesn't work as it should
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at [When something goes wrong](https://veonar.io/docs/problems.html) first. Issues are public: remove passwords and personal data from what you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead
+    validations:
+      required: true
+  - type: input
+    id: since
+    attributes:
+      label: Since when
+      description: Always, or since an upgrade? How often?
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "What this shows: pacman -Q veonar veonar-core hyprland quickshell"
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      description: Model, graphics card, and how many monitors
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Messages
+      description: What check-installed.sh shows, and error messages. How to get them is at the end of the page above
+      render: text

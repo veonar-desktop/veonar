@@ -1,0 +1,30 @@
+# Checks pull requests on GitHub's own machines. Veonar's server has nothing to do with it.
+#
+# Pull requests can contain anything. So never here: secrets, more rights than reading, a runner
+# of our own, or the event pull_request_target, which would give strangers' code both.
+name: Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: archlinux:base
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git lua mdbook python qt6-declarative shellcheck
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check
+        run: .github/check.sh

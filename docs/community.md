@@ -22,6 +22,10 @@ The room is public and not encrypted: anyone can join and read everything in it,
 
 Whoever ignores the rules can be removed. To report something privately, write to `@flouda:matrix.org`.
 
+## Change something
+
+[Taking part](../CONTRIBUTING.md) says what fits Veonar, and how a change gets in.
+
 ## Ask for help
 
 First look at [When something goes wrong](problems.md). If that doesn't solve it, its [last section](problems.md#find-out-more-or-ask-for-help) says what to tell us, so that others can help you quickly.

@@ -1,5 +1,7 @@
 # Working on Veonar
 
+For a change that you want to share, read [Taking part](../CONTRIBUTING.md) first.
+
 `veonar-dev` links your settings to this repository, so a change in `core/`, `dotfiles/` or `theme/` shows up as soon as you save. It's part of the package `veonar-core`.
 
 ```bash

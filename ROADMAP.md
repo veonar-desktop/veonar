@@ -15,7 +15,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 
 - [x] A public Matrix room, to ask questions and report problems: [`#veonar:veonar.io`](docs/community.md)
 - [ ] A mirror on GitHub, for issues, forks and pull requests. Development stays on Veonar's own Forgejo
-- [ ] A contribution guide and issue templates: how to report a problem, what fits Veonar, and how a pull request gets in
+- [x] A [contribution guide](CONTRIBUTING.md) and issue templates: how to report a problem, what fits Veonar, and how a pull request gets in
 - [ ] Setups with several monitors work well
 - [x] Quick settings: one panel for Wi-Fi, VPN, Bluetooth and power profiles, `Super` + `N`
 - [x] Settings window with a wallpaper picker, `Super` + `,`: also colors, bar, default apps, key repeat and pointer

@@ -132,7 +132,7 @@ Still to come:
 - A smaller ISO
 - More pages in the settings window: monitors, shortcuts and the login screen
 
-The full list, with what's done, is in the [roadmap](ROADMAP.md).
+The full list, with what's done, is in the [roadmap](ROADMAP.md). To help with it: [taking part](CONTRIBUTING.md).
 
 ## License
 
