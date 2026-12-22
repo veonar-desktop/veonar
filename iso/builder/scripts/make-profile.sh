@@ -164,7 +164,7 @@ iso_name="veonar"
 iso_label="VEONAR_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="Veonar <https://veonar.io>"
 iso_application="Veonar live"
-iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
+iso_version="${ISO_VERSION:-$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)}"
 install_dir="veonar"
 buildmodes=('iso')
 bootmodes=('bios.syslinux' 'uefi.systemd-boot')
