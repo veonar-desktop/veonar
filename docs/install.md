@@ -171,7 +171,7 @@ These are always installed. You can remove any of their packages later:
 | Group | |
 |---|---|
 | `system` | Kernel, firmware and basic tools |
-| `apps` | Firefox, Chromium, Element, LibreOffice, a file manager, a video player and other apps for every day |
+| `apps` | Firefox, Chromium, Fractal, LibreOffice, a file manager, a video player and other apps for every day |
 | `terminal` | zsh, tmux, Neovim and many small tools |
 | `dev` | VS Code, lazygit, Node.js, uv and other development tools |
 | `boot` | GRUB and snapshots |

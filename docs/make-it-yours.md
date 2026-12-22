@@ -69,7 +69,7 @@ return {
   end,
 
   autostart = function(app)
-    hl.exec_cmd("uwsm app -- element-desktop", { workspace = "5 silent" })
+    hl.exec_cmd("uwsm app -- fractal", { workspace = "5 silent" })
   end,
 }
 ```
@@ -108,7 +108,7 @@ Add them in `setup`, with `m.bind`. `desc` is the name in the cheatsheet (`Super
 
 Programs with a file in `/etc/xdg/autostart` start by themselves once they are installed, for example `network-manager-applet`, if you'd like NetworkManager's own icon next to Veonar's quick settings. For all others:
 
-`autostart` runs once after you log in. In the example, Element opens on workspace 5; `silent` means that you stay where you are.
+`autostart` runs once after you log in. In the example, Fractal opens on workspace 5; `silent` means that you stay where you are.
 
 ## Keyboard
 
