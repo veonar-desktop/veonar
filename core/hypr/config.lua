@@ -158,6 +158,12 @@ hl.config {
     disable_hyprland_logo   = true,
     vrr                     = false,
   },
+  -- A fullscreen video must not change the monitor's mode or picture profile:
+  -- an external monitor goes dark while it switches.
+  render = {
+    cm_auto_hdr       = 0,
+    send_content_type = false,
+  },
 }
 
 -- Animations: the curves and timings of Hyprland's example config (licenses/hyprland.LICENSE).
