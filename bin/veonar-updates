@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # veonar-updates — count available updates for the bar (Updates.qml). Prints JSON:
 #   {"text": "<icon> N", "tooltip": "...", "count": N, "error": false}
+# Without a network it prints {"offline": true, "count": 0, "error": false}, and the bar tries again soon.
 #
 # Never changes the system: `checkupdates` (pacman-contrib) syncs a private copy of
 # the package databases, so this can't cause a partial upgrade (unlike `pacman -Sy`).
@@ -16,6 +17,20 @@ icon_err=$''     # nf-fa-exclamation_circle
 json() {  # text tooltip count error
     printf '{"text": "%s", "tooltip": "%s", "count": %s, "error": %s}\n' "$1" "$2" "$3" "$4"
 }
+
+# E.g. right after waking up, before Wi-Fi is connected. The second address is for when
+# only the first one is down.
+online() {
+    local url
+    for url in https://ping.archlinux.org https://flathub.org; do
+        curl -sI --max-time 5 -o /dev/null "$url" && return 0
+    done
+    return 1
+}
+if ! online; then
+    printf '{"text": "", "tooltip": "", "count": 0, "error": false, "offline": true}\n'
+    exit 0
+fi
 
 errors=()
 

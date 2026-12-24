@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=20
+pkgver=21
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -21,7 +21,7 @@ depends=(
     # look: core/hypr/config.lua and core/uwsm/env name these
     'papirus-icon-theme' 'qt5ct' 'qt6ct' 'ttf-nerd-fonts-symbols' 'veonar-artwork' 'veonar-theme'
     # bar, launcher and keybinds
-    'brightnessctl' 'cliphist' 'ddcutil' 'hyprpicker' 'hyprshot' 'libnotify' 'pacman-contrib'
+    'brightnessctl' 'cliphist' 'curl' 'ddcutil' 'hyprpicker' 'hyprshot' 'libnotify' 'pacman-contrib'
     'playerctl' 'procps-ng' 'tesseract' 'tesseract-data-eng' 'upower' 'wireplumber'
     'wl-clipboard' 'wtype'
     # veonar-firefox
