@@ -22,5 +22,6 @@ secrets/
 /pkgs/*/src/
 /pkgs/*/pkg/
 /pkgs/*/veonar/
+/pkgs/lull/lull/
 /iso/out/*
 !/iso/out/.gitkeep
