@@ -12,7 +12,7 @@ return {
   -- Apps waiting on the magic workspaces (ALT + 1..4). Default: browser, Markdown editor,
   -- text editor, files. `false` leaves one empty.
   magic = {
-    -- [2] = "uwsm app -- thunderbird",
+    -- [2] = "uwsm app -- evolution",
     -- [4] = false,
   },
 
@@ -30,6 +30,6 @@ return {
 
   -- Runs once when the desktop starts, not on every reload.
   autostart = function(app)
-    -- hl.exec_cmd("uwsm app -- thunderbird", { workspace = "5 silent" })
+    -- hl.exec_cmd("uwsm app -- evolution", { workspace = "5 silent" })
   end,
 }

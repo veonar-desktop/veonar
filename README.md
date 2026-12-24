@@ -81,7 +81,7 @@ Veonar is a set of packages, updated by `pacman` together with the rest of the s
 | `veonar` | Pulls in what the desktop can't do without. The apps come as groups, and can be removed |
 | `veonar-core` | Hyprland, shell, login screen, session |
 | `veonar-dotfiles` | zsh, kitty, tmux, Neovim |
-| `veonar-artwork` | Wallpaper, logo, cursor |
+| `veonar-artwork` | Wallpapers, logo, cursor |
 | `veonar-theme` | Colors, GTK, Qt, icons, GRUB theme |
 | `veonar-conf` | System files in `/etc`, and `veonar-setup` |
 | `veonar-boot` | GRUB, and starting into snapshots |

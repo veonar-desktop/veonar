@@ -1,12 +1,12 @@
 # Maintainer: flouda
 #
-# Veonar's wallpaper, logo and cursor. Build it in this folder: makepkg
+# Veonar's wallpapers, logo and cursor. Build it in this folder: makepkg
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-artwork
-pkgver=1
+pkgver=2
 pkgrel=1
-pkgdesc="Wallpaper, logo and cursor theme of the Veonar desktop"
+pkgdesc="Wallpapers, logo and cursor theme of the Veonar desktop"
 arch=('any')
 url="https://veonar.io"
 # Veonar's own files and the bundled Bibata cursor have the same license.
@@ -21,7 +21,8 @@ sha256sums=('SKIP')    # git checks its own content
 package() {
     cd "$srcdir/veonar"
 
-    install -Dm644 theme/wallpapers/default.png "$pkgdir/usr/share/veonar/wallpapers/default.png"
+    # The settings window shows all of them, and remembers the chosen one by its file name
+    install -Dm644 -t "$pkgdir/usr/share/veonar/wallpapers" theme/wallpapers/*.png
 
     install -Dm644 theme/logo/veonar.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/veonar.svg"
     install -Dm644 theme/logo/veonar.png "$pkgdir/usr/share/pixmaps/veonar.png"

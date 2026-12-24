@@ -51,7 +51,7 @@ return {
   },
 
   magic = {
-    [2] = "uwsm app -- thunderbird",
+    [2] = "uwsm app -- evolution",
     [3] = false,
   },
 
@@ -86,7 +86,7 @@ xdg-mime default libreoffice-draw.desktop application/pdf
 
 ### Magic workspaces
 
-`magic` changes the apps behind `Alt` + `1` to `4`. In the example, `Alt` + `2` has Thunderbird, and `Alt` + `3` starts empty. Log out and in again to see it, because these apps start with the desktop.
+`magic` changes the apps behind `Alt` + `1` to `4`. In the example, `Alt` + `2` has Evolution, and `Alt` + `3` starts empty. Log out and in again to see it, because these apps start with the desktop.
 
 ### Monitors
 
@@ -149,7 +149,7 @@ Changes apply when you save. Only keep the lines you change, so that you still g
 
 ## Wallpaper
 
-Choose one in the [settings window](#the-settings-window). It shows the PNG and JPEG pictures in `~/Pictures`, or in another folder of yours.
+Choose one in the [settings window](#the-settings-window). It shows Veonar's own, and the PNG and JPEG pictures in `~/Pictures`, or in another folder of yours.
 
 Or put a picture at `~/.config/veonar/wallpaper`, without an ending like `.jpg`. This one wins:
 

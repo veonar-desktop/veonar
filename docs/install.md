@@ -187,7 +187,7 @@ These are optional:
 | `virtualization` | Virtual machines with virt-manager |
 | `creative` | GIMP, Kdenlive, FreeCAD and Godot |
 | `gaming` | Steam, Protontricks, MangoHud and LACT |
-| `mail` | Thunderbird |
+| `mail` | Evolution |
 | `tailscale` | Tailscale VPN |
 | `fonts` | All Nerd Fonts, about 8 GB. Veonar itself doesn't need them |
 

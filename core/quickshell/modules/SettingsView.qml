@@ -214,7 +214,7 @@ Rectangle {
             Section {
                 title: "Wallpaper"
                 note: look.decided ? "~/.config/veonar/wallpaper is your own, and it wins. Move it away to choose one here."
-                                   : "Also for the lock screen. Pictures in " + look.folder.replace(look.home, "~")
+                                   : "Also for the lock screen. Veonar's own, and pictures in " + look.folder.replace(look.home, "~")
 
                 GridView {
                     id: grid
@@ -229,8 +229,15 @@ Rectangle {
                     boundsBehavior: Flickable.StopAtBounds
                     activeFocusOnTab: true
                     keyNavigationEnabled: true
-                    model: [look.standard].concat(found)
-                    property var found: []
+                    model: [look.standard].concat(own, found.filter(path => path !== look.standard && !own.includes(path)))
+                    property var own: []      // Veonar's others
+                    property var found: []    // in the user's folder
+
+                    function pathsOf(list) {
+                        const paths = []
+                        for (let i = 0; i < list.count; i++) paths.push(list.get(i, "filePath"))
+                        return paths
+                    }
 
                     // "" is Veonar's own: its file may get another name one day
                     function choose(path) { Settings.set("wallpaper", path === look.standard ? undefined : path) }
@@ -238,17 +245,19 @@ Rectangle {
                     Keys.onReturnPressed: if (currentIndex >= 0) choose(model[currentIndex])
 
                     FolderListModel {
+                        id: ownFiles
+                        folder: look.urlOf(look.standard.replace(/\/[^/]*$/, ""))
+                        nameFilters: ["*.png"]
+                        showDirs: false
+                        onStatusChanged: if (status === FolderListModel.Ready) grid.own = grid.pathsOf(ownFiles).filter(path => path !== look.standard)
+                    }
+                    FolderListModel {
                         id: files
                         folder: look.urlOf(look.folder)
                         nameFilters: ["*.png", "*.jpg", "*.jpeg"]
                         caseSensitive: false
                         showDirs: false
-                        onStatusChanged: {
-                            if (status !== FolderListModel.Ready) return
-                            const paths = []
-                            for (let i = 0; i < count; i++) paths.push(get(i, "filePath"))
-                            grid.found = paths
-                        }
+                        onStatusChanged: if (status === FolderListModel.Ready) grid.found = grid.pathsOf(files)
                     }
 
                     delegate: Item {

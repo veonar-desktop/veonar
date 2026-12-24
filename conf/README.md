@@ -9,7 +9,7 @@ Nvidia-specific files live in `nvidia/`, package `veonar-nvidia` (e.g. `nvidia/m
 |---|---|---|
 | `pacman.d/veonar.conf` | Veonar's package repository | Loaded by one line in `/etc/pacman.conf`, which `veonar-setup` adds after asking |
 | `firefox/policies/policies.json` | Firefox for every profile: no data collection or studies, Strict tracking protection, HTTPS-Only, AI off, DuckDuckGo, uBlock Origin, blank start page, no sponsored content, no question about the default browser | Data collection and tracking protection are locked, the rest can be changed in Firefox. What it does: `docs/firefox.md` |
-| `xdg/mimeapps.list` | Veonar's default apps (Firefox, nemo, eog, mpv, Text Editor, File Roller, Thunderbird; PDFs in Firefox) | System-wide; `~/.config/mimeapps.list` overrides per user |
+| `xdg/mimeapps.list` | Veonar's default apps (Firefox, nemo, eog, mpv, Text Editor, File Roller, Evolution; PDFs in Firefox) | System-wide; `~/.config/mimeapps.list` overrides per user |
 | `dconf/profile/user`, `dconf/db/local.d/00-veonar` | Desktop defaults (gsettings): GTK/icon/cursor theme, dark mode, kitty as nemo's terminal | System-wide; a user's own settings win. pacman compiles them after installing |
 | `systemd/system/grub-btrfsd.service.d/veonar.conf` | Rebuilds GRUB's snapshot menu at every boot, once the EFI partition is mounted | Covers reboots right after a pacman run. Installed to `/usr/lib/systemd/system/` |
 | `mkinitcpio.conf.d/veonar.conf` | Classic `udev`-based hooks + `grub-btrfs-overlayfs` (bootable snapshots) | Read after `/etc/mkinitcpio.conf`. Nvidia modules: `nvidia/mkinitcpio.conf.d/nvidia.conf` |

@@ -68,7 +68,7 @@ application/x-7z-compressed=org.gnome.FileRoller.desktop;
 application/vnd.rar=org.gnome.FileRoller.desktop;
 application/gzip=org.gnome.FileRoller.desktop;
 
-# Mail: Thunderbird (optional group 'mail'; ignored when not installed)
-x-scheme-handler/mailto=org.mozilla.Thunderbird.desktop;
-message/rfc822=org.mozilla.Thunderbird.desktop;
-x-scheme-handler/mid=org.mozilla.Thunderbird.desktop;
+# Mail: Evolution, or Thunderbird (optional group 'mail'; ignored when not installed)
+x-scheme-handler/mailto=org.gnome.Evolution.desktop;org.mozilla.Thunderbird.desktop;
+message/rfc822=org.gnome.Evolution.desktop;org.mozilla.Thunderbird.desktop;
+x-scheme-handler/mid=org.gnome.Evolution.desktop;org.mozilla.Thunderbird.desktop;
