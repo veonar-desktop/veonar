@@ -21,6 +21,7 @@ gnome-keyring
 # --- bar, launcher and keybinds ---
 brightnessctl
 cliphist
+curl  # bin/veonar-updates: is there a network?
 ddcutil
 hyprpicker
 hyprshot  # brings grim and slurp
