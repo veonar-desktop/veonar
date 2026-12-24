@@ -62,3 +62,17 @@
 @define-color scrollbar_outline_color rgba(0, 0, 0, 0.95);
 @define-color panel_bg_color #282828;
 @define-color panel_fg_color #d5c4a1;
+
+/* --- Lull: markdown notes --- */
+@define-color lull_text #fbf1c7;
+@define-color lull_h1 #cc241d;
+@define-color lull_h2 #d79921;
+@define-color lull_h3 #98971a;
+@define-color lull_h4 #689d6a;
+@define-color lull_h5 #458588;
+@define-color lull_h6 #b16286;
+@define-color lull_link #d65d0e;
+@define-color lull_target #98971a;
+@define-color lull_bold #d79921;
+@define-color lull_bullet #ebdbb2;
+@define-color lull_important #b16286;

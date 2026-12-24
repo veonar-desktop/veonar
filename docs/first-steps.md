@@ -135,11 +135,13 @@ If the bar is ever gone or stuck, `Ctrl` + `Alt` + `R` starts it again. Your win
 | Pictures | Image Viewer (eog) |
 | Videos and music | mpv |
 | Text | Text Editor |
-| Markdown | Apostrophe |
+| Markdown | Lull |
 | Archives, such as `.zip` | File Roller |
 | Documents and tables | LibreOffice |
 
 To choose another one, right-click a file in the file manager and open its properties.
+
+**Lull** has the keys of Vim: `i` to write, `Esc` when you're done, `:w` to save and `:q` to close the note. `:help` shows the rest. You'd rather have an editor without them? Choose Text Editor for `.md` files.
 
 ## In the terminal
 

@@ -61,10 +61,17 @@ for _, name in ipairs({ "chromium", "chrome", "brave", "vivaldi" }) do
   if app.browser:find(name, 1, true) then private_window = " --incognito" end
 end
 
+-- Upgrades don't bring new default apps: who installed Veonar before Lull may still have Apostrophe
+local markdown = "lull --last"
+local lull, apostrophe = io.open("/usr/bin/lull"), io.open("/usr/bin/apostrophe")
+if apostrophe and not lull then markdown = "apostrophe" end
+if lull then lull:close() end
+if apostrophe then apostrophe:close() end
+
 -- Apps waiting on the magic workspaces, ALT + 1..4. Started with the desktop.
 local magic = {
   app.browser,
-  "uwsm app -- apostrophe",
+  "uwsm app -- " .. markdown,
   "uwsm app -- gnome-text-editor",
   "uwsm app -- " .. app.fileManager,
 }

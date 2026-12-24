@@ -27,7 +27,7 @@ Version 1 works and runs daily on a desktop and a laptop. This is the project's 
 - [ ] HDR for games and other programs that gain from it, without a fullscreen video making an external monitor go dark while it switches. Until then, the automatic switch to HDR is off (`cm_auto_hdr` in `core/hypr/config.lua`)
 - [ ] Snapshot manager: a window for `veonar-rollback`
 - [ ] Firewall window: turn it on or off, see what's allowed in, and allow something like SSH without a terminal. Before that, `ufw-manager`, which does it in the terminal, as a package
-- [ ] Markdown editor: keep Apostrophe, or a lighter one? It brings 259 packages (576 MiB), mostly for `pandoc`
+- [x] A lighter Markdown editor than Apostrophe: [Lull](https://git.flouda.net/arch/lull), Veonar's own
 - [ ] Neovim: update the pinned plugins regularly
 - [x] Show the cheatsheet at the first login
 - [ ] Firefox profile manager: any `about:config` setting, name, icon and color per profile

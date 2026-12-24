@@ -4,7 +4,7 @@
 # It packages what is committed in this repository, not unsaved or uncommitted changes.
 
 pkgname=veonar-conf
-pkgver=20
+pkgver=21
 pkgrel=1
 pkgdesc="System settings of the Veonar desktop"
 arch=('any')

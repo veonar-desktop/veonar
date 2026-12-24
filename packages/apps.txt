@@ -22,7 +22,7 @@ cups
 libreoffice-fresh
 gnome-calendar
 gnome-text-editor
-apostrophe  # Markdown
+lull  # Markdown, from Veonar's own repository
 qalculate-gtk
 
 # --- pictures, video and camera ---
