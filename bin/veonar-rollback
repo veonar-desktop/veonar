@@ -3,7 +3,8 @@
 #
 #   sudo veonar-rollback        interactive: list snapshots; if booted into one, offer it
 #   sudo veonar-rollback N      roll back to snapshot N
-#   sudo veonar-rollback --cleanup   delete old roots (@broken-*) left by earlier rollbacks
+#   sudo veonar-rollback --cleanup   delete old roots (@broken-*) left by earlier rollbacks,
+#                              except one that is still in use
 #
 # Layout it expects (Veonar / archinstall): root mounted with subvol=@, snapshots in
 # the top-level subvolume @snapshots mounted at /.snapshots.
@@ -32,8 +33,20 @@ mount_top() {
 if [[ ${1:-} == --cleanup ]]; then
     mount_top
     shopt -s nullglob
-    old=("$top"/@broken-*)
+    # Until the restart after a rollback, the system still runs from its old root, and btrfs
+    # deletes that without complaint. So leave out every root with something mounted from it.
+    mounted=$(findmnt -rno FSROOT -t btrfs) || die "can't tell which roots are in use — nothing deleted"
+    old=() in_use=0
+    for o in "$top"/@broken-*; do
+        if awk -v root="/${o##*/}" '$0 == root || index($0, root "/") == 1 {found = 1} END {exit !found}' <<< "$mounted"; then
+            info "${o##*/} is still in use, so it stays. Reboot first, then run this again"
+            in_use=1
+        else
+            old+=("$o")
+        fi
+    done
     if (( ${#old[@]} == 0 )); then
+        (( ! in_use )) || exit 1
         echo "no old roots to delete"
         exit 0
     fi
@@ -130,5 +143,5 @@ fi
 rm -f "$top/$ROOT_SUBVOL/var/lib/pacman/db.lck"
 
 info "new $ROOT_SUBVOL = snapshot $n; old root kept as $broken"
-info "reboot now. When all is well, delete the old root with:"
+info "reboot now. After that, when all is well, delete the old root with:"
 info "  sudo veonar-rollback --cleanup"
