@@ -19,3 +19,18 @@ icon-theme='Papirus-Dark'
 # (this schema's path really has no "default-")
 [org/cinnamon/desktop/applications/terminal]
 exec='kitty'
+
+# Evolution as a mail app only: the calendar is GNOME Calendar. Its other parts are hidden, not
+# gone: Ctrl+2 opens the contacts, View > Switcher Appearance brings the buttons back.
+[org/gnome/evolution/shell]
+buttons-visible=false
+statusbar-visible=false
+icon-only-buttons-in-header-bar=true
+
+[org/gnome/evolution/mail]
+show-to-do-bar=false
+show-to-do-bar-sub=false
+show-preview-toolbar=false
+
+[org/gnome/evolution]
+disabled-eplugins=['org.gnome.evolution.bbdb', 'org.gnome.evolution.email-custom-header', 'org.gnome.evolution.face', 'org.gnome.evolution.plugin.mailToTask', 'org.gnome.evolution.save_calendar', 'org.gnome.evolution.calendar.publish']
