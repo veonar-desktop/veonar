@@ -21,6 +21,7 @@ cups
 # --- office and text ---
 libreoffice-fresh
 gnome-calendar
+planify  # tasks
 gnome-text-editor
 lull  # Markdown, from Veonar's own repository
 qalculate-gtk

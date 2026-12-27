@@ -20,6 +20,7 @@ New windows share the screen by themselves; you don't have to arrange them.
 | `Super` + `Enter` | Open a terminal |
 | `Super` + `W` | Open the browser |
 | `Super` + `E` | Open the files |
+| `Super` + `A` | Add a task to Planify, from anywhere |
 | `Super` + `Q` | Close the window |
 | `Super` + `H` `J` `K` `L` | Go to the window on the left, below, above, on the right |
 | `Super` + `F` | Fullscreen, and back |

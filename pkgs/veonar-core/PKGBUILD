@@ -7,7 +7,7 @@
 # Files in the home folder win over these: ~/.config/{hypr,quickshell,uwsm}.
 
 pkgname=veonar-core
-pkgver=25
+pkgver=26
 pkgrel=1
 pkgdesc="The Veonar desktop: Hyprland settings, shell, login screen and session"
 arch=('any')
@@ -35,6 +35,7 @@ optdepends=('kitty: default terminal'
             'firefox: default browser, with profiles'
             'lull: default Markdown editor'
             'gnome-text-editor: default text editor'
+            'planify: tasks, and the quick add on SUPER + A'
             'pavucontrol: opens from the volume in the bar'
             'networkmanager: Wi-Fi and VPN in the quick settings'
             'nm-connection-editor: "Edit connections" in the quick settings'

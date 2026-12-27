@@ -294,6 +294,7 @@ m.binds {
   { "SUPER + E",              "exec", app.fileManager,                       desc = "Files" },
   { "SUPER + W",              "exec", app.browser,                           desc = "Browser" },
   { "SUPER + SHIFT + W",      "exec", app.browser .. private_window,         desc = "Private browser window" },
+  { "SUPER + A",              "exec", "io.github.alainm23.planify.quick-add",  desc = "Add a task (Planify)" },
   { "SUPER + period",         "exec", "qs ipc call launcher emoji",          desc = "Emoji" },
   { "SUPER + N",              "exec", "qs ipc call quicksettings toggle",    desc = "Quick settings: Wi-Fi, VPN, Bluetooth, power" },
 }

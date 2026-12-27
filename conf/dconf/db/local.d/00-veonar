@@ -34,3 +34,7 @@ show-preview-toolbar=false
 
 [org/gnome/evolution]
 disabled-eplugins=['org.gnome.evolution.bbdb', 'org.gnome.evolution.email-custom-header', 'org.gnome.evolution.face', 'org.gnome.evolution.plugin.mailToTask', 'org.gnome.evolution.save_calendar', 'org.gnome.evolution.calendar.publish']
+
+# Planify has a palette of its own: use the Gruvbox colors of the other apps instead
+[io/github/alainm23/planify]
+use-adwaita-colors=true
