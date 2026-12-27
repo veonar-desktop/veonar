@@ -7,7 +7,7 @@
 # After a new Python version (3.14 to 3.15) raise pkgrel: the compiled files have it in their names.
 
 pkgname=lull
-pkgver=1.1
+pkgver=1.2
 pkgrel=1
 pkgdesc="A calm markdown editor with vim keys"
 arch=('any')
