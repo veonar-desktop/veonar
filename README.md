@@ -134,6 +134,11 @@ Still to come:
 
 The full list, with what's done, is in the [roadmap](ROADMAP.md). To help with it: [taking part](CONTRIBUTING.md).
 
+## Contributors
+
+- flouda
+- [Claude](https://claude.com/claude-code), Anthropic's AI assistant
+
 ## License
 
 Copyright (C) 2026 flouda
