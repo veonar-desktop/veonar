@@ -10,7 +10,8 @@ How Veonar stores its snapshots. For using them, see [Updates and snapshots](upd
 | `@home` | `/home` | snapper `home`: timeline (hourly/daily/weekly) |
 | `@snapshots` | `/.snapshots` | — |
 | `@home-snapshots` | `/home/.snapshots` | — |
-| `@log`, `@pkg`, `@vms` | `/var/log`, `/var/cache/pacman/pkg`, `/var/lib/libvirt/images/pool` | none — excluded on purpose |
+| `@log`, `@pkg` | `/var/log`, `/var/cache/pacman/pkg` | none — excluded on purpose |
+| `@libvirt` | `/var/lib/libvirt`, and three folders in `/etc/libvirt` | none — [virtual machines](#virtual-machines) stay as they are |
 
 All subvolumes sit at the top level of the btrfs filesystem, side by side.
 The snapshot subvolumes are **not** inside `@` / `@home`: replacing `@` during a rollback must not take the snapshot history with it.
@@ -26,6 +27,24 @@ The steps are in [Go back to an older system](updates.md#go-back-to-an-older-sys
 - It renames the current `@` to `@broken-<date>`, and makes a new `@` from the snapshot, without `pacman`'s lock file: `snap-pac` makes its snapshots while `pacman` runs. `--cleanup` lists every `@broken-*` and deletes them after asking, except one that is still in use: until you restart, that is the running system. If one has disks of virtual machines, it lists them and asks again.
 
 Snapshots don't include nested subvolumes (systemd's `/var/lib/machines`, `/var/lib/portables`): after a rollback those folders are empty, and systemd recreates what it needs. `--cleanup` deletes them along with the old root.
+
+## Virtual machines
+
+With the group `virtualization`, `veonar-setup` (part `machines`) puts libvirt's virtual machines into `@libvirt`, so going back to an older system doesn't take them back too:
+
+| Mounted at | What it has |
+|---|---|
+| `/var/lib/libvirt` | Disks, UEFI settings, TPM, saved states |
+| `/etc/libvirt/qemu`, `storage`, `secrets` | How machines, networks and storage are defined. They are in `etc/` of the subvolume, with bind mounts |
+
+The rest of `/etc/libvirt` are settings of the program, which belong to its version, so they go back with it.
+
+- **Moving existing machines:** `veonar-setup machines`, with all of them shut down. The old copies of their disks stay in `@` until you run it again and agree to delete them.
+- **If the subvolume can't be mounted,** the computer starts, but libvirt doesn't. Otherwise it would show an empty list, and make new machines in the wrong place.
+- **When you only try a snapshot,** machines that you start in it use their real disks. What they change stays, as in `/home`.
+- **After going back,** an older QEMU may refuse a machine made for a newer version, or a state it saved. Nothing is lost: it works again after the next upgrade.
+- **A snapshot from before `@libvirt`:** `veonar-rollback` adds the mounts to it. But started in such a snapshot, you run its own, older `veonar-rollback`, which doesn't. Restart normally and use `sudo veonar-rollback N` instead, or upgrade afterwards and run `veonar-setup machines`, which finds them again.
+- Not in it: disks that you keep elsewhere, and machines of a user session, which are in `/home` anyway.
 
 ## The kernel and GRUB
 

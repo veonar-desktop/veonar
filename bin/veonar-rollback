@@ -161,6 +161,27 @@ fi
 # runs in the new root yet; left there, it would stop the next upgrade.
 rm -f "$top/$ROOT_SUBVOL/var/lib/pacman/db.lck"
 
+# libvirt encrypts its secrets with a key of the system, made when it's first needed, and doesn't
+# start without it.
+key=var/lib/systemd/credential.secret
+if [[ -d $top/@libvirt && -f $top/$broken/$key && ! -e $top/$ROOT_SUBVOL/$key ]]; then
+    { mkdir -p "$top/$ROOT_SUBVOL/${key%/*}" && cp -a "$top/$broken/$key" "$top/$ROOT_SUBVOL/$key"; } \
+        || printf '  !! %s\n' "could not copy /$key: libvirt may not start" >&2
+fi
+
+# Virtual machines are on @libvirt (veonar-setup machines). A snapshot from before that doesn't
+# mount it, and would show old copies of them. One without libvirt doesn't need it.
+new_fstab=$top/$ROOT_SUBVOL/etc/fstab
+if [[ -d $top/@libvirt && -d $top/$ROOT_SUBVOL/etc/libvirt ]] && ! grep -q '^[^#]*subvol=/@libvirt[,[:space:]]' "$new_fstab"; then
+    lines=$(grep -E '^([^#]*subvol=/@libvirt[,[:space:]]|/var/lib/libvirt/etc/)' "$top/$broken/etc/fstab" || true)
+    if [[ -n $lines ]] && { cat "$new_fstab"; printf '%s\n' "$lines"; } > "$new_fstab.veonar-new" \
+        && chmod 644 "$new_fstab.veonar-new" && mv "$new_fstab.veonar-new" "$new_fstab"; then
+        info "your virtual machines stay as they are now"
+    else
+        printf '  !! %s\n' "your virtual machines will be missing. After the restart: veonar-setup machines" >&2
+    fi
+fi
+
 info "new $ROOT_SUBVOL = snapshot $n; old root kept as $broken"
 info "reboot now. After that, when all is well, delete the old root with:"
 info "  sudo veonar-rollback --cleanup"

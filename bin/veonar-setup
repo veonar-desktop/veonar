@@ -18,6 +18,7 @@
 # Parts:
 #   pacman      [multilib] and Veonar's package repository
 #   snapshots   snapper for / and /home
+#   machines    libvirt's virtual machines on a subvolume of their own, which a rollback keeps
 #   login       unlock GNOME Keyring with the login password
 #   firewall    turn ufw on
 #   startup     /boot inside the system, so snapshots have their own kernel, and a classic
@@ -50,9 +51,9 @@ info() { printf '  -> %s\n' "$*"; }
 warn() { printf '%s  !!%s %s\n' "$yellow" "$reset" "$*" >&2; }
 die()  { printf '%s  xx%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 
-usage() { sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-ALL_PARTS=(pacman snapshots login firewall startup keyboard locale services home code)
+ALL_PARTS=(pacman snapshots machines login firewall startup keyboard locale services home code)
 dry_run=0 yes=0 testing='' parts=() add=0 choices=0 groups=() install=0 with=''
 with_set=0 new_system=0 account='' caps=yes first_login=0
 while (( $# )); do
@@ -72,7 +73,7 @@ while (( $# )); do
         add)       add=1 ;;
         install)   install=1 ;;
         first-login) first_login=1 ;;
-        pacman|snapshots|login|firewall|startup|keyboard|locale|services|home|code)
+        pacman|snapshots|machines|login|firewall|startup|keyboard|locale|services|home|code)
             # After "add" it's a group: there is a firewall of both kinds
             if (( add )); then groups+=("$1"); shift; continue; fi
             parts+=("$1") ;;
@@ -364,6 +365,204 @@ part_snapshots() {
     if ! command -v snapper >/dev/null; then info "snapper isn't installed"; return; fi
     setup_snapshots root / @snapshots "${ROOT_VALUES[@]}"
     setup_snapshots home /home @home-snapshots "${HOME_VALUES[@]}"
+}
+
+# ---- virtual machines -----------------------------------------------------------------
+# libvirt's machines live next to the system, in the subvolume @libvirt, so that a rollback
+# changes nothing about them: their disks, UEFI settings, TPM and saved states, all from
+# /var/lib/libvirt. How they are defined is in /etc/libvirt, in the folders below. Those are in
+# the subvolume too, in etc/, and bind mounts put them where libvirt and pacman expect them. The
+# rest of /etc/libvirt are settings of the program, which have to fit its version.
+LIBVIRT=/var/lib/libvirt
+LIBVIRT_ETC=(qemu storage secrets)
+# Files that say something about the subvolume they are in:
+LIBVIRT_USED=$LIBVIRT/.veonar-in-use        # it was mounted, so its machines are the current ones
+KEPT_DISKS=$LIBVIRT/.disks-also-in-root     # the disks from before the move are still there, too
+
+# The lines for /etc/fstab. veonar-rollback copies them into older systems, so everything has to
+# be in them. The computer starts without these mounts, but libvirt doesn't: it would show no
+# machines, and make new ones in the wrong place.
+libvirt_fstab() {
+    local uuid=$1 opts=$2 name
+    local unit=x-systemd.wanted-by=local-fs.target,x-systemd.before=libvirtd.service,x-systemd.required-by=libvirtd.service
+    printf 'UUID=%s  %s  btrfs  %s,subvol=/@libvirt,%s  0 0\n' "$uuid" "$LIBVIRT" "$opts" "$unit"
+    for name in "${LIBVIRT_ETC[@]}"; do
+        printf '%s/etc/%s  /etc/libvirt/%s  none  bind,%s  0 0\n' "$LIBVIRT" "$name" "$name" "$unit"
+    done
+}
+
+# list_files FOLDER [NAME] — everything in it that a copy must have as well, without NAME
+list_files() {
+    sudo find "$1" -mindepth 1 ${2:+-path "$1/$2" -prune -o} \
+        \( -type f -printf '%P %y %m %U:%G %s %T@\n' -o -printf '%P %y %m %U:%G %l\n' \) | sort
+}
+
+# copy_libvirt FOLDER — copy everything into this empty subvolume, and compare
+copy_libvirt() {
+    local new=$1 name
+    # libvirt turns copy-on-write off for its disks. It only counts for files made afterwards.
+    sudo mkdir "$new/images" || return 1
+    if sudo lsattr -d "$LIBVIRT/images" 2>/dev/null | cut -d' ' -f1 | grep -q C; then
+        sudo chattr +C "$new/images" || return 1
+    fi
+    sudo cp -a --reflink=auto "$LIBVIRT/." "$new/" && sudo mkdir -p "$new/etc" || return 1
+    list_files "$LIBVIRT" etc > "$tmp/libvirt.old" && list_files "$new" etc > "$tmp/libvirt.new" || return 1
+    cmp "$tmp/libvirt.old" "$tmp/libvirt.new" || return 1
+    for name in "${LIBVIRT_ETC[@]}"; do
+        sudo mkdir -p "/etc/libvirt/$name" && sudo cp -a "/etc/libvirt/$name" "$new/etc/" || return 1
+        sudo diff -r --no-dereference "/etc/libvirt/$name" "$new/etc/$name" || return 1
+    done
+    sync -f "$new"
+}
+
+mount_libvirt() {
+    local name
+    sudo mount "$LIBVIRT" || return 1
+    for name in "${LIBVIRT_ETC[@]}"; do sudo mount "/etc/libvirt/$name" || return 1; done
+}
+
+# libvirt encrypts its secrets with a key of the system, and doesn't start if that is another
+# one now: after going back to a system from before the key was made. Then it makes a new one.
+check_libvirt_key() {
+    local file=$LIBVIRT/secrets/secrets-encryption-key
+    if (( new_system )) || ! sudo test -e "$file"; then return 0; fi
+    if sudo systemd-creds decrypt --name=secrets-encryption-key "$file" - >/dev/null 2>&1; then return 0; fi
+    sudo mv "$file" "$file.veonar-bak.$(date +%Y%m%d-%H%M%S)" || return 0
+    warn "libvirt's secrets were encrypted by a system that is gone. Passwords for encrypted disks or"
+    warn "  network storage have to be set again, if you use them (virsh secret-set-value)"
+}
+
+unmount_libvirt() {
+    local name
+    for name in "${LIBVIRT_ETC[@]}"; do
+        if findmnt -n "/etc/libvirt/$name" >/dev/null; then sudo umount "/etc/libvirt/$name"; fi
+    done
+    if findmnt -n "$LIBVIRT" >/dev/null; then sudo umount "$LIBVIRT"; fi
+}
+
+# The disks from before the move are still in the system's subvolume, below the mount.
+delete_kept_disks() {
+    local top subvol dev
+    if [[ ! -e $KEPT_DISKS ]]; then return 0; fi
+    info "the disks from before they were moved are still there, too, and take space over time"
+    # Not something to do without being asked
+    if (( yes )); then info "delete them with: veonar-setup machines"; return 0; fi
+    confirm "Do your virtual machines work? Then delete the old copies" || return 0
+    dev=$(findmnt -no SOURCE /); dev=${dev%%\[*}
+    subvol=$(findmnt -no FSROOT /)
+    top=$(mktemp -d)
+    sudo mount -o subvolid=5 "$dev" "$top" || die "could not mount $dev, nothing deleted"
+    if [[ -d $top$subvol$LIBVIRT/images ]]; then sudo find "$top$subvol$LIBVIRT/images" -mindepth 1 -delete; fi
+    sudo umount "$top"
+    rmdir "$top"
+    sudo rm -f "$KEPT_DISKS"
+    ok "deleted. The space is free once older snapshots are gone as well"
+}
+
+part_machines() {
+    step "Virtual machines"
+    local name dev uuid opts top found=0 worked=0 kept=0 units=() disks=''
+    if [[ ! -d $LIBVIRT || ! -d /etc/libvirt ]]; then info "libvirt isn't installed"; return; fi
+    if [[ $(findmnt -no FSROOT "$LIBVIRT") == /@libvirt ]]; then
+        for name in "${LIBVIRT_ETC[@]}"; do
+            if ! findmnt -n "/etc/libvirt/$name" >/dev/null; then
+                warn "/etc/libvirt/$name isn't mounted: look at its line in /etc/fstab"
+                return
+            fi
+        done
+        ok "they are on a subvolume of their own (@libvirt), which a rollback keeps"
+        delete_kept_disks
+        return
+    fi
+    if [[ $(findmnt -no FSTYPE /) != btrfs ]]; then info "/ isn't btrfs: no rollback that could change them"; return; fi
+    if [[ $(findmnt -no FSROOT /) != /@ ]]; then info "the system isn't in the subvolume @: left alone"; return; fi
+    if findmnt -rno TARGET | grep -qE "^($LIBVIRT|/etc/libvirt)(/|\$)" || grep -qE "^[^#]*[[:space:]]($LIBVIRT|/etc/libvirt)[/[:space:]]" /etc/fstab; then
+        info "you have mounts of your own for them, so they stay as they are"
+        return
+    fi
+
+    info "they are part of the system: going back to a snapshot would also take their disks back"
+    # libvirt has such a file for each one that runs, also while libvirt itself is stopped
+    if compgen -G '/run/libvirt/qemu/*.xml' >/dev/null || compgen -G '/run/libvirt/lxc/*.xml' >/dev/null; then
+        warn "one is running. Shut all of them down, then: veonar-setup machines"
+        return
+    fi
+    confirm "Move them to a subvolume of their own, @libvirt?" || return 0
+
+    dev=$(findmnt -no SOURCE /); dev=${dev%%\[*}
+    uuid=$(findmnt -no UUID /)
+    opts=$(findmnt -s -no OPTIONS / | sed -E 's/(^|,)subvol(id)?=[^,]*//g; s/^,//')
+    [[ -n $uuid && -n $opts ]] || die "could not read the btrfs device/options of / from fstab"
+
+    # Nothing may change while it's copied
+    if (( ! new_system )); then
+        mapfile -t units < <(systemctl list-units --plain --no-legend --state=active,activating \
+            'libvirtd*' 'virt*d.service' 'virt*d*.socket' | awk '{print $1}')
+        if (( ${#units[@]} )); then sudo systemctl stop "${units[@]}" || die "could not stop libvirt, nothing changed"; fi
+    fi
+
+    top=$(mktemp -d)
+    sudo mount -o subvolid=5 "$dev" "$top" || die "could not mount $dev, nothing changed"
+    # One that was interrupted: never used
+    if sudo test -d "$top/@libvirt.new"; then sudo btrfs subvolume delete "$top/@libvirt.new" >/dev/null; fi
+    if sudo test -d "$top/@libvirt"; then
+        # E.g. libvirt was installed again after going back to a system without it. Which
+        # machines are the right ones is not for this script to say.
+        found=1
+        if ! sudo test -e "$top/@libvirt/${LIBVIRT_USED##*/}"; then
+            warn "there is a subvolume @libvirt already, but it was never used: left alone"
+        elif (( yes )) && [[ -n $(sudo find "$LIBVIRT/images" /etc/libvirt/qemu -type f ! -path '*/networks/*' -print -quit) ]]; then
+            warn "there are virtual machines in @libvirt, and others in the system. To choose: veonar-setup machines"
+        else
+            info "there is a @libvirt already, with the virtual machines from before:"
+            sudo find "$top/@libvirt/images" "$top/@libvirt/etc/qemu" -maxdepth 1 -type f -printf '       %f\n'
+            info "those in the system now would be hidden, but not deleted"
+            if confirm "Use the ones in @libvirt?"; then worked=1; else kept=1; fi
+        fi
+    elif sudo btrfs subvolume create "$top/@libvirt.new" >/dev/null && copy_libvirt "$top/@libvirt.new"; then
+        disks=$(sudo find "$LIBVIRT/images" -mindepth 1 -print -quit)
+        if [[ -n $disks ]]; then sudo touch "$top/@libvirt.new/${KEPT_DISKS##*/}"; fi
+        # Only a complete one gets the name
+        if sudo mv "$top/@libvirt.new" "$top/@libvirt"; then worked=1; fi
+    fi
+    if (( ! worked )) && sudo test -d "$top/@libvirt.new"; then sudo btrfs subvolume delete "$top/@libvirt.new" >/dev/null || true; fi
+    sudo umount "$top"
+    rmdir "$top"
+
+    if (( worked )); then
+        cp /etc/fstab "$tmp/fstab.old"
+        { cat /etc/fstab; libvirt_fstab "$uuid" "$opts"; } > "$tmp/fstab"
+        backup /etc/fstab
+        sudo install -m 644 "$tmp/fstab" /etc/fstab || die "could not write /etc/fstab"
+        if (( ! new_system )); then sudo systemctl daemon-reload; fi
+        if ! mount_libvirt; then
+            unmount_libvirt
+            sudo install -m 644 "$tmp/fstab.old" /etc/fstab
+            if (( ! new_system )); then sudo systemctl daemon-reload; fi
+            worked=0
+            # Out of the way: these machines go on changing where they are
+            if (( ! found )); then
+                top=$(mktemp -d)
+                if sudo mount -o subvolid=5 "$dev" "$top"; then
+                    sudo btrfs subvolume delete "$top/@libvirt" >/dev/null || true
+                    sudo umount "$top"
+                fi
+                rmdir "$top"
+            fi
+        else
+            sudo touch "$LIBVIRT_USED"
+            if (( found )); then check_libvirt_key; fi
+        fi
+    fi
+    if (( ${#units[@]} )); then sudo systemctl start "${units[@]}" || warn "libvirt didn't start again: systemctl status libvirtd"; fi
+    if (( kept )); then info "nothing changed"; return; fi
+    if (( ! worked )); then
+        warn "not moved, your virtual machines are where they were"
+        return
+    fi
+    ok "they are on a subvolume of their own now (@libvirt), which a rollback keeps"
+    if (( found )); then info "what was in $LIBVIRT until now is still in the system's subvolume, below it"; fi
+    if [[ -n $disks ]]; then info "the disks from before stay for now. When your machines work: veonar-setup machines"; fi
 }
 
 # ---- login --------------------------------------------------------------------------
@@ -1101,6 +1300,7 @@ setup_group_containers() {
 setup_group_virtualization() {
     local user
     user=$(user_name)
+    part_machines
     if systemctl is-enabled --quiet libvirtd.socket 2>/dev/null; then
         ok "libvirt starts when it's needed"
     elif confirm "Let libvirt start when it's needed?"; then

@@ -66,7 +66,7 @@ Every snapshot has its own kernel, so this also works after a kernel update.
    It knows which snapshot you are in, and asks before it changes anything.
 4. Restart, and start normally.
 
-Your files stay as they are. Everything in the system is as it was then: programs installed since are gone, and so are changes in `/etc`.
+Your files stay as they are, and so do [virtual machines](snapshots.md#virtual-machines). Everything else in the system is as it was then: programs installed since are gone, and so are changes in `/etc`.
 
 If it isn't good, restart and try another one. As long as you don't run `veonar-rollback`, nothing has changed.
 

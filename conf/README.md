@@ -50,6 +50,7 @@ For rule 3 the command is `veonar-setup`, which also does the installation (`veo
 | `ufw/ufw.conf` | 3 | `veonar-setup firewall`: `ufw enable`, ufw's own command |
 | `mkinitcpio.d/linux.preset` | 3 | `veonar-setup startup`: a classic image instead of a unified one (UKI), which GRUB's snapshot entries need. Also switches GRUB's entries |
 | `snapper/configs/*` | 3 | `veonar-setup snapshots`: creates them with our values (/: 20 pacman snapshots; /home: 24 hourly, 7 daily, 4 weekly). Existing ones stay as they are |
+| `fstab`, for `@libvirt` | 3 | `veonar-setup machines`: moves libvirt's virtual machines to a subvolume of their own ([why](../docs/snapshots.md#virtual-machines)) |
 | Files in a home folder | 3 | `veonar-setup home`: the files from `/etc/skel`, for accounts that exist already. Short ones load Veonar's settings; if you have your own, it asks and keeps yours as a backup. The others are copies that belong to you once they exist. It also offers newer tested versions of Neovim's plugins |
 | VS Code's extensions | 3 | `veonar-setup code`: installs the missing ones from [`dotfiles/code/`](../dotfiles/code) for your account |
 | Groups | 3 | `veonar-setup add GROUP`: installs the packages of a list in [`packages/`](../packages) and does what they need, such as a startup image with Nvidia's driver, containers without root, libvirt's socket and user group, or snapshots |
