@@ -30,6 +30,17 @@ mount_top() {
     mount -o subvolid=5 "$dev" "$top"
 }
 
+# vm_disks ROOT — files of virtual machines in an old root: libvirt's own folder for disks, and
+# what its machines use elsewhere on the system.
+vm_disks() {
+    local root=$1 file
+    {
+        find "$root/var/lib/libvirt/images" -type f 2>/dev/null
+        sed -n "s/.*<source [^>]*file=['\"]\([^'\"]*\)['\"].*/\1/p" /dev/null "$root"/etc/libvirt/qemu/*.xml 2>/dev/null \
+            | while read -r file; do if [[ -f $root$file ]]; then printf '%s\n' "$root$file"; fi; done
+    } | sort -u || true
+}
+
 if [[ ${1:-} == --cleanup ]]; then
     mount_top
     shopt -s nullglob
@@ -55,6 +66,14 @@ if [[ ${1:-} == --cleanup ]]; then
     read -rp "Delete all of them? This cannot be undone. [y/N] " ans
     [[ $ans == [yY]* ]] || { echo "aborted"; exit 1; }
     for o in "${old[@]}"; do
+        # They may be newer than what the system has now, or the only copy.
+        mapfile -t disks < <(vm_disks "$o")
+        if (( ${#disks[@]} )); then
+            printf '\n%s has disks of virtual machines:\n' "${o##*/}"
+            for disk in "${disks[@]}"; do printf '  %6s  %s\n' "$(du -h -- "$disk" | cut -f1)" "${disk#"$o"}"; done
+            read -rp "Delete them too? Look first if your machines are complete without them. [y/N] " ans
+            if [[ $ans != [yY]* ]]; then info "${o##*/} stays"; continue; fi
+        fi
         # Nested subvolumes first (systemd makes var/lib/machines etc.), deepest first.
         name=${o##*/}
         # There may be none: awk, unlike grep, doesn't fail then.

@@ -23,7 +23,7 @@ The steps are in [Go back to an older system](updates.md#go-back-to-an-older-sys
 
 - GRUB starts the snapshot read-only, with an overlay in memory on top; changes there are thrown away. Two messages are normal: "The root device is not configured to be mounted read-write" and "Failed to start Remount Root and Kernel File Systems".
 - `sudo veonar-rollback` lists the snapshots, sees which one you booted (from the kernel command line) and offers it. `sudo veonar-rollback N` takes snapshot N without asking for the number, also from the normal system.
-- It renames the current `@` to `@broken-<date>`, and makes a new `@` from the snapshot, without `pacman`'s lock file: `snap-pac` makes its snapshots while `pacman` runs. `--cleanup` lists every `@broken-*` and deletes them after asking, except one that is still in use: until you restart, that is the running system.
+- It renames the current `@` to `@broken-<date>`, and makes a new `@` from the snapshot, without `pacman`'s lock file: `snap-pac` makes its snapshots while `pacman` runs. `--cleanup` lists every `@broken-*` and deletes them after asking, except one that is still in use: until you restart, that is the running system. If one has disks of virtual machines, it lists them and asks again.
 
 Snapshots don't include nested subvolumes (systemd's `/var/lib/machines`, `/var/lib/portables`): after a rollback those folders are empty, and systemd recreates what it needs. `--cleanup` deletes them along with the old root.
 
